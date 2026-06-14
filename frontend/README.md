@@ -1,73 +1,158 @@
-# React + TypeScript + Vite
+# Repair Shop Management Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This project is the React frontend scaffold for an existing repair shop backend system developed in the Backend Systems module.
 
-Currently, two official plugins are available:
+The application provides user-facing screens for managing:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- customers,
+- devices,
+- repair orders.
 
-## React Compiler
+The frontend is implemented with React, TypeScript, and Vite.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Current Milestone
 
-## Expanding the ESLint configuration
+This version represents the React project scaffold.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Implemented so far:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- React TypeScript project setup with Vite
+- basic feature-based folder structure
+- global layout component
+- navigation bar
+- dashboard page
+- placeholder pages for customers
+- placeholder pages for devices
+- placeholder pages for repair orders
+- frontend routing for list, detail, create, and edit views
+- dummy scaffold data for detail views
+- basic visual styling for layout, tables, forms, and detail cards
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Requirements
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- Node.js
+- npm
+
+## Setup
+
+Install dependencies:
+
+```bash
+npm install
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Start the development server:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run dev
 ```
+
+The application will be available at:
+
+```text
+http://localhost:5173
+```
+
+## Build
+
+To check whether the project builds successfully, run:
+
+```bash
+npm run build
+```
+
+## Available Frontend Routes
+
+Dashboard page:
+
+```text
+/
+```
+
+Customer list, create, detail, and edit views:
+
+```text
+/customers
+/customers/new
+/customers/:id
+/customers/:id/edit
+```
+
+Device list, create, detail, and edit views:
+
+```text
+/devices
+/devices/new
+/devices/:id
+/devices/:id/edit
+```
+
+Repair order list, create, detail, and edit views:
+
+```text
+/repair-orders
+/repair-orders/new
+/repair-orders/:id
+/repair-orders/:id/edit
+```
+
+The frontend route `/repair-orders` will later communicate with the backend API endpoint `/orders`.
+
+## Project Structure
+
+```text
+src/
+|-- app/
+|   |-- router.tsx
+|
+|-- features/
+|   |-- customers/
+|   |   |-- CustomerListPage.tsx
+|   |   |-- CustomerDetailPage.tsx
+|   |   |-- CustomerFormPage.tsx
+|   |
+|   |-- devices/
+|   |   |-- DeviceListPage.tsx
+|   |   |-- DeviceDetailPage.tsx
+|   |   |-- DeviceFormPage.tsx
+|   |
+|   |-- repair-orders/
+|       |-- RepairOrderListPage.tsx
+|       |-- RepairOrderDetailPage.tsx
+|       |-- RepairOrderFormPage.tsx
+|
+|-- pages/
+|   |-- DashboardPage.tsx
+|   |-- NotFoundPage.tsx
+|
+|-- shared/
+|   |-- components/
+|       |-- Layout.tsx
+|       |-- Navbar.tsx
+|
+|-- index.css
+|-- main.tsx
+```
+
+## Technical Decisions
+
+The scaffold uses a feature-based structure. Each main resource of the repair shop system has its own folder under `src/features`.
+
+The application uses React Router for navigation between pages. The layout and navigation are implemented as shared components so they can be reused across all views.
+
+At this milestone, the application uses static placeholder data. Backend integration will be added in a later milestone.
+
+## Planned Next Steps
+
+- add reusable table and form components
+- connect list views to the backend API
+- connect detail views to the backend API
+- implement create, update, and delete requests
+- add loading and error states
+- add validation for form inputs
+- improve responsive behavior
+- add search and pagination
+
+## AI Usage Statement
+
+This scaffold and README were drafted and revised with the support of ChatGPT. The team used the tool to improve structure, wording, and technical planning. All project-specific decisions, implementation details, and final content were reviewed and approved by the team.
