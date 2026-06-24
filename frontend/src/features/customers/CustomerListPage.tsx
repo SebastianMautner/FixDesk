@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { DataTable } from "../../shared/components/DataTable";
+import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 
 type Customer = {
@@ -76,11 +77,18 @@ export function CustomerListPage() {
         <input type="search" placeholder="Search customers..." />
       </div>
 
-      <DataTable
-        columns={customerColumns}
-        rows={customers}
-        getRowKey={(customer) => customer.id}
-      />
+      {customers.length > 0 ? (
+        <DataTable
+          columns={customerColumns}
+          rows={customers}
+          getRowKey={(customer) => customer.id}
+        />
+      ) : (
+        <EmptyState
+          title="No customers found"
+          description="Create a customer to start managing repair orders."
+        />
+      )}
     </section>
   );
 }
