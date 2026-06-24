@@ -1,6 +1,61 @@
 import { Link } from "react-router-dom";
 
+import { DataTable } from "../../shared/components/DataTable";
 import { PageHeader } from "../../shared/components/PageHeader";
+
+type Customer = {
+  id: number;
+  surname: string;
+  name: string;
+  email: string;
+  phone: string;
+};
+
+const customers: Customer[] = [
+  {
+    id: 1,
+    surname: "Smith",
+    name: "Anna",
+    email: "anna@example.com",
+    phone: "+49 ...",
+  },
+  {
+    id: 2,
+    surname: "Meyer",
+    name: "Max",
+    email: "max@example.com",
+    phone: "+49 ...",
+  },
+];
+
+const customerColumns = [
+  {
+    header: "ID",
+    render: (customer: Customer) => customer.id,
+  },
+  {
+    header: "Surname",
+    render: (customer: Customer) => customer.surname,
+  },
+  {
+    header: "Name",
+    render: (customer: Customer) => customer.name,
+  },
+  {
+    header: "Email",
+    render: (customer: Customer) => customer.email,
+  },
+  {
+    header: "Phone",
+    render: (customer: Customer) => customer.phone,
+  },
+  {
+    header: "Action",
+    render: (customer: Customer) => (
+      <Link to={`/customers/${customer.id}`}>View</Link>
+    ),
+  },
+];
 
 /**
  * Shows the customer overview page with search input and customer table.
@@ -21,41 +76,11 @@ export function CustomerListPage() {
         <input type="search" placeholder="Search customers..." />
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Surname</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr>
-            <td>1</td>
-            <td>Smith</td>
-            <td>Anna</td>
-            <td>anna@example.com</td>
-            <td>+49 ...</td>
-            <td>
-              <Link to="/customers/1">View</Link>
-            </td>
-          </tr>
-          <tr>
-            <td>2</td>
-            <td>Meyer</td>
-            <td>Max</td>
-            <td>max@example.com</td>
-            <td>+49 ...</td>
-            <td>
-              <Link to="/customers/2">View</Link>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <DataTable
+        columns={customerColumns}
+        rows={customers}
+        getRowKey={(customer) => customer.id}
+      />
     </section>
   );
 }
