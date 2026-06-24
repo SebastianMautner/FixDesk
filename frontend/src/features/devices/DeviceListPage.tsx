@@ -1,6 +1,66 @@
 import { Link } from "react-router-dom";
 
+import { DataTable } from "../../shared/components/DataTable";
 import { PageHeader } from "../../shared/components/PageHeader";
+
+type Device = {
+  id: number;
+  serialNumber: string;
+  type: string;
+  brand: string;
+  model: string;
+  customerId: number;
+};
+
+const devices: Device[] = [
+  {
+    id: 1,
+    serialNumber: "ABC123",
+    type: "Phone",
+    brand: "Apple",
+    model: "iPhone 13",
+    customerId: 1,
+  },
+  {
+    id: 2,
+    serialNumber: "XYZ789",
+    type: "Laptop",
+    brand: "Dell",
+    model: "XPS 13",
+    customerId: 2,
+  },
+];
+
+const deviceColumns = [
+  {
+    header: "ID",
+    render: (device: Device) => device.id,
+  },
+  {
+    header: "Serial Number",
+    render: (device: Device) => device.serialNumber,
+  },
+  {
+    header: "Type",
+    render: (device: Device) => device.type,
+  },
+  {
+    header: "Brand",
+    render: (device: Device) => device.brand,
+  },
+  {
+    header: "Model",
+    render: (device: Device) => device.model,
+  },
+  {
+    header: "Customer ID",
+    render: (device: Device) => device.customerId,
+  },
+  {
+    header: "Action",
+    render: (device: Device) => <Link to={`/devices/${device.id}`}>View</Link>,
+  },
+];
 
 /**
  * Shows the device overview page with search input and device table.
@@ -21,44 +81,11 @@ export function DeviceListPage() {
         <input type="search" placeholder="Search devices..." />
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Serial Number</th>
-            <th>Type</th>
-            <th>Brand</th>
-            <th>Model</th>
-            <th>Customer ID</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr>
-            <td>1</td>
-            <td>ABC123</td>
-            <td>Phone</td>
-            <td>Apple</td>
-            <td>iPhone 13</td>
-            <td>1</td>
-            <td>
-              <Link to="/devices/1">View</Link>
-            </td>
-          </tr>
-          <tr>
-            <td>2</td>
-            <td>XYZ789</td>
-            <td>Laptop</td>
-            <td>Dell</td>
-            <td>XPS 13</td>
-            <td>2</td>
-            <td>
-              <Link to="/devices/2">View</Link>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <DataTable
+        columns={deviceColumns}
+        rows={devices}
+        getRowKey={(device) => device.id}
+      />
     </section>
   );
 }
