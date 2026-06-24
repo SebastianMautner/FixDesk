@@ -1,18 +1,21 @@
 import { Link } from "react-router-dom";
 
+import { PageHeader } from "../../shared/components/PageHeader";
+
+/**
+ * Shows the customer overview page with search input and customer table.
+ */
 export function CustomerListPage() {
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <h1>Customers</h1>
-          <p>Overview of repair shop customers.</p>
-        </div>
-
-        <Link className="button-link" to="/customers/new">
-          Add Customer
-        </Link>
-      </header>
+      <PageHeader
+        title="Customers"
+        description="Overview of repair shop customers."
+        action={{
+          label: "Add Customer",
+          to: "/customers/new",
+        }}
+      />
 
       <div className="toolbar">
         <input type="search" placeholder="Search customers..." />

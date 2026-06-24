@@ -1,18 +1,21 @@
 import { Link } from "react-router-dom";
 
+import { PageHeader } from "../../shared/components/PageHeader";
+
+/**
+ * Shows the device overview page with search input and device table.
+ */
 export function DeviceListPage() {
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <h1>Devices</h1>
-          <p>Overview of customer devices registered for repair.</p>
-        </div>
-
-        <Link className="button-link" to="/devices/new">
-          Add Device
-        </Link>
-      </header>
+      <PageHeader
+        title="Devices"
+        description="Overview of customer devices registered for repair."
+        action={{
+          label: "Add Device",
+          to: "/devices/new",
+        }}
+      />
 
       <div className="toolbar">
         <input type="search" placeholder="Search devices..." />
