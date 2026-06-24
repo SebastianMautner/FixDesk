@@ -1,18 +1,21 @@
 import { Link } from "react-router-dom";
 
+import { PageHeader } from "../../shared/components/PageHeader";
+
+/**
+ * Shows the repair order overview page with search, status filter, and repair order table.
+ */
 export function RepairOrderListPage() {
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <h1>Repair Orders</h1>
-          <p>Overview of repair jobs and their current status.</p>
-        </div>
-
-        <Link className="button-link" to="/repair-orders/new">
-          Add Repair Order
-        </Link>
-      </header>
+      <PageHeader
+        title="Repair Orders"
+        description="Overview of repair jobs and their current status."
+        action={{
+          label: "Add Repair Order",
+          to: "/repair-orders/new",
+        }}
+      />
 
       <div className="toolbar">
         <input type="search" placeholder="Search repair orders..." />

@@ -1,13 +1,18 @@
 import { useParams } from "react-router-dom";
 import { FormActions } from "../../shared/components/FormActions";
 
+import { PageHeader } from "../../shared/components/PageHeader";
+
+/**
+ * Shows the customer form page for creating or editing customer records.
+ */
 export function CustomerFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
 
   return (
     <section>
-      <h1>{isEditMode ? "Edit Customer" : "Create Customer"}</h1>
+      <PageHeader title={isEditMode ? "Edit Customer" : "Create Customer"} />
 
       <form>
         <label>
