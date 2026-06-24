@@ -6,4 +6,5 @@ export interface ApiError {
 export interface ApiResponse<T> {
     data: T;
     etag?: string | null;
+    headers: Headers;
 }
