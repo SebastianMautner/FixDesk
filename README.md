@@ -28,6 +28,7 @@ Implemented so far:
 * repair order pages
 * reusable page header component
 * reusable data table component
+* reusable search input component
 * reusable loading, error, and empty state components
 * static scaffold data for list and detail views
 * basic visual styling for layout, dashboard cards, tables, forms, detail cards, and state components
@@ -148,6 +149,7 @@ src/
 |       |-- LoadingState.tsx
 |       |-- Navbar.tsx
 |       |-- PageHeader.tsx
+|       |-- SearchInput.tsx
 |
 |-- index.css
 |-- main.tsx
@@ -157,7 +159,7 @@ src/
 
 The frontend includes reusable shared components under `src/shared/components`.
 
-### Layout and navigation
+### Layout and Navigation
 
 `Layout.tsx` provides the shared application shell.
 
@@ -188,6 +190,19 @@ It supports:
 
 It is used on the customer, device, and repair order list pages.
 
+### SearchInput
+
+`SearchInput.tsx` provides a reusable accessible search field for overview and list pages.
+
+It supports:
+
+* visible label text,
+* placeholder text,
+* controlled input value,
+* change handler.
+
+It is used on the customer, device, and repair order list pages.
+
 ### State Components
 
 The project includes reusable state components for future backend integration:
@@ -214,7 +229,8 @@ This means:
 * detail pages show placeholder records,
 * create and edit forms are visual scaffolds only,
 * form submissions do not currently send data to the backend,
-* search and filter controls are presentational and not connected to real data handling yet.
+* search and filter controls only work against local static scaffold data,
+* search and filter controls are not connected to backend queries yet.
 
 The current goal is to provide the frontend structure, routing, styling, and reusable UI components before backend integration.
 
@@ -232,7 +248,8 @@ Planned integration work includes:
 * use `LoadingState` while requests are in progress,
 * use `ErrorState` when API requests fail,
 * use `EmptyState` when API responses contain no records,
-* connect search and filter controls to real data,
+* connect `SearchInput` to real backend search or filtering behavior,
+* connect repair order status filtering to real data,
 * add form validation,
 * add pagination where needed.
 
@@ -240,7 +257,7 @@ Planned integration work includes:
 
 The scaffold uses a feature-based structure. Each main resource of the repair shop system has its own folder under `src/features`.
 
-The application uses React Router for navigation between pages. The layout, navigation, page headers, data tables, and state components are implemented as shared components so they can be reused across all views.
+The application uses React Router for navigation between pages. The layout, navigation, page headers, data tables, search inputs, and state components are implemented as shared components so they can be reused across all views.
 
 The current component structure keeps the frontend simple while preparing the project for future API integration.
 
@@ -253,7 +270,7 @@ At this milestone, the application uses static placeholder data. Backend integra
 * implement create, update, and delete requests
 * connect forms to backend operations
 * add validation for form inputs
-* connect search and filter controls to real data
+* connect search and filter controls to backend data
 * add pagination
 * improve responsive behavior
 * add automated tests for reusable components and page rendering
