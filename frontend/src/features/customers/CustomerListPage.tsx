@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
+import { SearchInput } from "../../shared/components/SearchInput";
 
 type Customer = {
   id: number;
@@ -62,6 +64,24 @@ const customerColumns = [
  * Shows the customer overview page with search input and customer table.
  */
 export function CustomerListPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  const filteredCustomers = customers.filter((customer) => {
+    const searchableCustomerText = [
+      customer.id,
+      customer.surname,
+      customer.name,
+      customer.email,
+      customer.phone,
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return searchableCustomerText.includes(normalizedSearchQuery);
+  });
+
   return (
     <section>
       <PageHeader
@@ -74,19 +94,24 @@ export function CustomerListPage() {
       />
 
       <div className="toolbar">
-        <input type="search" placeholder="Search customers..." />
+        <SearchInput
+          label="Search customers"
+          placeholder="Search customers..."
+          value={searchQuery}
+          onChange={setSearchQuery}
+        />
       </div>
 
-      {customers.length > 0 ? (
+      {filteredCustomers.length > 0 ? (
         <DataTable
           columns={customerColumns}
-          rows={customers}
+          rows={filteredCustomers}
           getRowKey={(customer) => customer.id}
         />
       ) : (
         <EmptyState
           title="No customers found"
-          description="Create a customer to start managing repair orders."
+          description="Adjust your search or create a new customer record."
         />
       )}
     </section>
