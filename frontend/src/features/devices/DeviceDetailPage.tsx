@@ -1,29 +1,14 @@
 import { Link, useParams } from "react-router-dom";
+import { deviceDummy1, deviceDummy2 } from "./DeviceData";
 
 const devices = [
-  {
-    id: "1",
-    serialNumber: "ABC123",
-    type: "Phone",
-    brand: "Apple",
-    model: "iPhone 13",
-    notes: "Broken screen",
-    customerId: "1",
-  },
-  {
-    id: "2",
-    serialNumber: "XYZ789",
-    type: "Laptop",
-    brand: "Dell",
-    model: "XPS 13",
-    notes: "Battery does not charge reliably",
-    customerId: "2",
-  },
+  deviceDummy1,
+  deviceDummy2,
 ];
 
 export function DeviceDetailPage() {
   const { id } = useParams();
-  const device = devices.find((entry) => entry.id === id);
+  const device = devices.find((entry) => entry.id === Number(id));
 
   if (!device) {
     return (

@@ -1,25 +1,14 @@
 import { Link, useParams } from "react-router-dom";
+import { customerDummy1, customerDummy2 } from "./CustomerData";
 
 const customers = [
-  {
-    id: "1",
-    surname: "Smith",
-    name: "Anna",
-    email: "anna@example.com",
-    phone: "+49 ...",
-  },
-  {
-    id: "2",
-    surname: "Meyer",
-    name: "Max",
-    email: "max@example.com",
-    phone: "+49 ...",
-  },
+  customerDummy1,
+  customerDummy2
 ];
 
 export function CustomerDetailPage() {
   const { id } = useParams();
-  const customer = customers.find((entry) => entry.id === id);
+  const customer = customers.find((entry) => entry.id === Number(id));
 
   if (!customer) {
     return (

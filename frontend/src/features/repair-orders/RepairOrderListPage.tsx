@@ -2,30 +2,13 @@ import { Link } from "react-router-dom";
 
 import { DataTable } from "../../shared/components/DataTable";
 import { PageHeader } from "../../shared/components/PageHeader";
+import { orderDummy1, orderDummy2, type RepairOrder } from "./RepairOrderData";
 
-type RepairOrder = {
-  id: number;
-  customerId: number;
-  deviceId: number;
-  status: string;
-  receivedAt: string;
-};
+
 
 const repairOrders: RepairOrder[] = [
-  {
-    id: 5,
-    customerId: 1,
-    deviceId: 1,
-    status: "IN_REPAIR",
-    receivedAt: "2026-06-12",
-  },
-  {
-    id: 6,
-    customerId: 2,
-    deviceId: 2,
-    status: "WAITING_FOR_PARTS",
-    receivedAt: "2026-06-13",
-  },
+  orderDummy1,
+  orderDummy2
 ];
 
 const repairOrderColumns = [
