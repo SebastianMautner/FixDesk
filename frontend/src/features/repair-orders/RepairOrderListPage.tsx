@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { DataTable } from "../../shared/components/DataTable";
+import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
+import { SearchInput } from "../../shared/components/SearchInput";
 import { orderDummy1, orderDummy2, type RepairOrder } from "./RepairOrderData";
 
 
@@ -44,6 +47,30 @@ const repairOrderColumns = [
  * Shows the repair order overview page with search, status filter, and repair order table.
  */
 export function RepairOrderListPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  const filteredRepairOrders = repairOrders.filter((repairOrder) => {
+    const searchableRepairOrderText = [
+      repairOrder.id,
+      repairOrder.customerId,
+      repairOrder.deviceId,
+      repairOrder.status,
+    ]
+      .map(String)
+      .join(" ")
+      .toLowerCase();
+
+    const matchesSearch =
+      searchableRepairOrderText.includes(normalizedSearchQuery);
+    const matchesStatus =
+      statusFilter === "" || repairOrder.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <section>
       <PageHeader
@@ -56,9 +83,18 @@ export function RepairOrderListPage() {
       />
 
       <div className="toolbar">
-        <input type="search" placeholder="Search repair orders..." />
+        <SearchInput
+          label="Search repair orders"
+          placeholder="Search repair orders..."
+          value={searchQuery}
+          onChange={setSearchQuery}
+        />
 
-        <select defaultValue="">
+        <select
+          aria-label="Filter repair orders by status"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
           <option value="">All statuses</option>
           <option value="RECEIVED">RECEIVED</option>
           <option value="IN_REPAIR">IN_REPAIR</option>
@@ -68,11 +104,18 @@ export function RepairOrderListPage() {
         </select>
       </div>
 
-      <DataTable
-        columns={repairOrderColumns}
-        rows={repairOrders}
-        getRowKey={(repairOrder) => repairOrder.id}
-      />
+      {filteredRepairOrders.length > 0 ? (
+        <DataTable
+          columns={repairOrderColumns}
+          rows={filteredRepairOrders}
+          getRowKey={(repairOrder) => repairOrder.id}
+        />
+      ) : (
+        <EmptyState
+          title="No repair orders found"
+          description="Adjust your search or status filter, or create a new repair order."
+        />
+      )}
     </section>
   );
 }
