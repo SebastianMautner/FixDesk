@@ -1,4 +1,5 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { FormActions } from "../../shared/components/FormActions";
 
 export function RepairOrderFormPage() {
   const { id } = useParams();
@@ -55,10 +56,10 @@ export function RepairOrderFormPage() {
           </select>
         </label>
 
-        <div className="actions">
-          <button type="submit">Save Repair Order</button>
-          <Link to="/repair-orders">Cancel</Link>
-        </div>
+        <FormActions
+          submitText="Save Repair Order"
+          cancelTo="/repair-orders"
+        />
       </form>
     </section>
   );
