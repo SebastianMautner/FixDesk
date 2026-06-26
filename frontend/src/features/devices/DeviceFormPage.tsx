@@ -1,12 +1,17 @@
 import { Link, useParams } from "react-router-dom";
 
+import { PageHeader } from "../../shared/components/PageHeader";
+
+/**
+ * Shows the device form page for creating or editing registered device records.
+ */
 export function DeviceFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
 
   return (
     <section>
-      <h1>{isEditMode ? "Edit Device" : "Create Device"}</h1>
+      <PageHeader title={isEditMode ? "Edit Device" : "Create Device"} />
 
       <form>
         <label>
