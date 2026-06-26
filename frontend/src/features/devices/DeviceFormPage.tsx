@@ -1,5 +1,6 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
+import { FormActions } from "../../shared/components/FormActions";
 import { PageHeader } from "../../shared/components/PageHeader";
 
 /**
@@ -44,10 +45,7 @@ export function DeviceFormPage() {
           <textarea name="notes" />
         </label>
 
-        <div className="actions">
-          <button type="submit">Save Device</button>
-          <Link to="/devices">Cancel</Link>
-        </div>
+        <FormActions submitLabel="Save Device" cancelTo="/devices" />
       </form>
     </section>
   );
