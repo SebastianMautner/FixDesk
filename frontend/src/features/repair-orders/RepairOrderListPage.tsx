@@ -6,31 +6,12 @@ import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
 import { StatusBadge } from "../../shared/components/StatusBadge";
-import { OrderStatus, type OrderStatus as OrderStatusType } from "../../shared/types";
-
-type RepairOrder = {
-  id: number;
-  customerId: number;
-  deviceId: number;
-  status: OrderStatusType;
-  receivedAt: string;
-};
+import { OrderStatus, type RepairOrder } from "../../shared/types";
+import { orderDummy1, orderDummy2 } from "./RepairOrderData";
 
 const repairOrders: RepairOrder[] = [
-  {
-    id: 5,
-    customerId: 1,
-    deviceId: 1,
-    status: OrderStatus.IN_REPAIR,
-    receivedAt: "2026-06-12",
-  },
-  {
-    id: 6,
-    customerId: 2,
-    deviceId: 2,
-    status: OrderStatus.WAITING_FOR_PARTS,
-    receivedAt: "2026-06-13",
-  },
+  orderDummy1,
+  orderDummy2
 ];
 
 const repairOrderColumns = [

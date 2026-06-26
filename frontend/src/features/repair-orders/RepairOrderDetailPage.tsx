@@ -1,43 +1,10 @@
 import { Link, useParams } from "react-router-dom";
-
+import { orderDummy1, orderDummy2 } from "./RepairOrderData";
 import { StatusBadge } from "../../shared/components/StatusBadge";
-import { OrderStatus, type OrderStatus as OrderStatusType } from "../../shared/types";
 
-type RepairOrderDetail = {
-  id: string;
-  customerId: string;
-  deviceId: string;
-  status: OrderStatusType;
-  issueNotes: string;
-  receivedAt: string;
-  completedAt: string;
-  costEstimation: string;
-  finalCost: string;
-};
-
-const repairOrders: RepairOrderDetail[] = [
-  {
-    id: "5",
-    customerId: "1",
-    deviceId: "1",
-    status: OrderStatus.IN_REPAIR,
-    issueNotes: "Display is broken and battery drains quickly.",
-    receivedAt: "2026-06-12",
-    completedAt: "-",
-    costEstimation: "180.00 EUR",
-    finalCost: "-",
-  },
-  {
-    id: "6",
-    customerId: "2",
-    deviceId: "2",
-    status: OrderStatus.WAITING_FOR_PARTS,
-    issueNotes: "Laptop battery does not charge reliably.",
-    receivedAt: "2026-06-13",
-    completedAt: "-",
-    costEstimation: "220.00 EUR",
-    finalCost: "-",
-  },
+const repairOrders = [
+  orderDummy1,
+  orderDummy2
 ];
 
 /**
@@ -45,7 +12,7 @@ const repairOrders: RepairOrderDetail[] = [
  */
 export function RepairOrderDetailPage() {
   const { id } = useParams();
-  const repairOrder = repairOrders.find((entry) => entry.id === id);
+  const repairOrder = repairOrders.find((entry) => entry.id === Number(id));
 
   if (!repairOrder) {
     return (
@@ -88,13 +55,13 @@ export function RepairOrderDetailPage() {
             <dd>{repairOrder.receivedAt}</dd>
 
             <dt>Completed At</dt>
-            <dd>{repairOrder.completedAt}</dd>
+            <dd>{repairOrder.completedAt === undefined ? "-":repairOrder.completedAt}</dd>
 
             <dt>Cost Estimation</dt>
             <dd>{repairOrder.costEstimation}</dd>
 
             <dt>Final Cost</dt>
-            <dd>{repairOrder.finalCost}</dd>
+            <dd>{repairOrder.finalCost===undefined?"-":repairOrder.finalCost}</dd>
           </dl>
         </div>
 

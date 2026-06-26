@@ -5,5 +5,5 @@ export type Device = {
     brand: string;
     model: string;
     notes: string;
-    costomerId: number;
+    customerId: number;
 }

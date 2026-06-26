@@ -5,30 +5,12 @@ import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
-
-type Customer = {
-  id: number;
-  surname: string;
-  name: string;
-  email: string;
-  phone: string;
-};
+import { customerDummy1, customerDummy2 } from "./CustomerData";
+import type { Customer } from "../../shared/types/Customer";
 
 const customers: Customer[] = [
-  {
-    id: 1,
-    surname: "Smith",
-    name: "Anna",
-    email: "anna@example.com",
-    phone: "+49 ...",
-  },
-  {
-    id: 2,
-    surname: "Meyer",
-    name: "Max",
-    email: "max@example.com",
-    phone: "+49 ...",
-  },
+  customerDummy1,
+  customerDummy2
 ];
 
 const customerColumns = [
