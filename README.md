@@ -368,3 +368,19 @@ npm run build
 ```
 
 The production build completed successfully.
+
+## AI Usage Documentation
+
+AI tools were used during the development and documentation process as a supporting tool.
+
+Used for:
+
+- drafting and improving documentation text
+- checking whether the README matches the current project structure
+- summarizing implemented frontend features
+- improving wording for clarity and consistency
+- supporting small refactoring and component planning decisions
+
+The generated suggestions were reviewed manually before being added to the project. The final content was adapted to match the actual implementation, current file structure, available routes, and existing React components.
+
+AI was not used as a replacement for manual implementation. The code, routes, components, styling, and project behavior were checked by the developers and verified through the local build process.
