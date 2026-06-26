@@ -1,5 +1,6 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
+import { FormActions } from "../../shared/components/FormActions";
 import { PageHeader } from "../../shared/components/PageHeader";
 
 /**
@@ -34,10 +35,7 @@ export function CustomerFormPage() {
           <input type="tel" name="phone" />
         </label>
 
-        <div className="actions">
-          <button type="submit">Save Customer</button>
-          <Link to="/customers">Cancel</Link>
-        </div>
+        <FormActions submitLabel="Save Customer" cancelTo="/customers" />
       </form>
     </section>
   );
