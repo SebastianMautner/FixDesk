@@ -6,6 +6,9 @@ const repairOrders = [
   orderDummy2
 ];
 
+/**
+ * Shows the detail view for a single repair order from the static scaffold data.
+ */
 export function RepairOrderDetailPage() {
   const { id } = useParams();
   const repairOrder = repairOrders.find((entry) => entry.id === Number(id));
@@ -28,9 +31,16 @@ export function RepairOrderDetailPage() {
         </div>
 
         <div className="record-card__body">
-          <h1 className="record-card__title">{repairOrder.status}</h1>
+          <h1 className="record-card__title">
+            Repair Order #{repairOrder.id}
+          </h1>
 
           <dl>
+            <dt>Status</dt>
+            <dd>
+              <StatusBadge status={repairOrder.status} />
+            </dd>
+
             <dt>Customer ID</dt>
             <dd>{repairOrder.customerId}</dd>
 

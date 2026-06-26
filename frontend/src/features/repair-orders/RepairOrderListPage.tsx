@@ -5,9 +5,9 @@ import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
+import { StatusBadge } from "../../shared/components/StatusBadge";
+import { OrderStatus, type OrderStatus as OrderStatusType } from "../../shared/types";
 import { orderDummy1, orderDummy2, type RepairOrder } from "./RepairOrderData";
-
-
 
 const repairOrders: RepairOrder[] = [
   orderDummy1,
@@ -29,7 +29,9 @@ const repairOrderColumns = [
   },
   {
     header: "Status",
-    render: (repairOrder: RepairOrder) => repairOrder.status,
+    render: (repairOrder: RepairOrder) => (
+      <StatusBadge status={repairOrder.status} />
+    ),
   },
   {
     header: "Received At",
@@ -43,6 +45,29 @@ const repairOrderColumns = [
   },
 ];
 
+function matchesRepairOrderSearch(
+  repairOrder: RepairOrder,
+  searchQuery: string,
+) {
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  if (normalizedSearchQuery === "") {
+    return true;
+  }
+
+  const searchableRepairOrderText = [
+    repairOrder.id,
+    repairOrder.customerId,
+    repairOrder.deviceId,
+    repairOrder.status,
+  ]
+    .map(String)
+    .join(" ")
+    .toLowerCase();
+
+  return searchableRepairOrderText.includes(normalizedSearchQuery);
+}
+
 /**
  * Shows the repair order overview page with search, status filter, and repair order table.
  */
@@ -50,21 +75,8 @@ export function RepairOrderListPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-
   const filteredRepairOrders = repairOrders.filter((repairOrder) => {
-    const searchableRepairOrderText = [
-      repairOrder.id,
-      repairOrder.customerId,
-      repairOrder.deviceId,
-      repairOrder.status,
-    ]
-      .map(String)
-      .join(" ")
-      .toLowerCase();
-
-    const matchesSearch =
-      searchableRepairOrderText.includes(normalizedSearchQuery);
+    const matchesSearch = matchesRepairOrderSearch(repairOrder, searchQuery);
     const matchesStatus =
       statusFilter === "" || repairOrder.status === statusFilter;
 
@@ -96,11 +108,13 @@ export function RepairOrderListPage() {
           onChange={(event) => setStatusFilter(event.target.value)}
         >
           <option value="">All statuses</option>
-          <option value="RECEIVED">RECEIVED</option>
-          <option value="IN_REPAIR">IN_REPAIR</option>
-          <option value="WAITING_FOR_PARTS">WAITING_FOR_PARTS</option>
-          <option value="CANCELLED">CANCELLED</option>
-          <option value="COMPLETED">COMPLETED</option>
+          <option value={OrderStatus.RECEIVED}>RECEIVED</option>
+          <option value={OrderStatus.IN_REPAIR}>IN_REPAIR</option>
+          <option value={OrderStatus.WAITING_FOR_PARTS}>
+            WAITING_FOR_PARTS
+          </option>
+          <option value={OrderStatus.CANCELLED}>CANCELLED</option>
+          <option value={OrderStatus.COMPLETED}>COMPLETED</option>
         </select>
       </div>
 
