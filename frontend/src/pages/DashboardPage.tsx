@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { LoadingState } from "../shared/components/LoadingState";
+
 type IconProps = {
   className?: string;
 };
@@ -46,7 +48,23 @@ function ClipboardIcon({ className }: IconProps) {
   );
 }
 
+/**
+ * Shows the FixDesk dashboard with navigation cards, static stats, and recent repair order preview.
+ */
 export function DashboardPage() {
+  const isLoadingDashboard = false;
+
+  if (isLoadingDashboard) {
+    return (
+      <section className="dashboard">
+        <LoadingState
+          title="Loading dashboard"
+          description="Preparing repair shop overview data."
+        />
+      </section>
+    );
+  }
+
   return (
     <section className="dashboard">
       <div className="dashboard-hero">

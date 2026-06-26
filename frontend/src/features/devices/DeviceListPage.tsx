@@ -1,11 +1,108 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { DataTable } from "../../shared/components/DataTable";
+import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
+import { SearchInput } from "../../shared/components/SearchInput";
+
+type Device = {
+  id: number;
+  serialNumber: string;
+  type: string;
+  brand: string;
+  model: string;
+  customerId: number;
+};
+
+const devices: Device[] = [
+  {
+    id: 1,
+    serialNumber: "ABC123",
+    type: "Phone",
+    brand: "Apple",
+    model: "iPhone 13",
+    customerId: 1,
+  },
+  {
+    id: 2,
+    serialNumber: "XYZ789",
+    type: "Laptop",
+    brand: "Dell",
+    model: "XPS 13",
+    customerId: 2,
+  },
+];
+
+const deviceColumns = [
+  {
+    header: "ID",
+    render: (device: Device) => device.id,
+  },
+  {
+    header: "Serial Number",
+    render: (device: Device) => device.serialNumber,
+  },
+  {
+    header: "Type",
+    render: (device: Device) => device.type,
+  },
+  {
+    header: "Brand",
+    render: (device: Device) => device.brand,
+  },
+  {
+    header: "Model",
+    render: (device: Device) => device.model,
+  },
+  {
+    header: "Customer ID",
+    render: (device: Device) => device.customerId,
+  },
+  {
+    header: "Action",
+    render: (device: Device) => <Link to={`/devices/${device.id}`}>View</Link>,
+  },
+];
+
+function matchesDeviceSearch(device: Device, searchQuery: string) {
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  if (normalizedSearchQuery === "") {
+    return true;
+  }
+
+  const isNumericSearch = /^\d+$/.test(normalizedSearchQuery);
+
+  if (isNumericSearch) {
+    return (
+      String(device.id) === normalizedSearchQuery ||
+      String(device.customerId) === normalizedSearchQuery
+    );
+  }
+
+  const searchableDeviceFields = [
+    device.serialNumber,
+    device.type,
+    device.brand,
+    device.model,
+  ];
+
+  return searchableDeviceFields.some((field) =>
+    field.toLowerCase().includes(normalizedSearchQuery),
+  );
+}
 
 /**
  * Shows the device overview page with search input and device table.
  */
 export function DeviceListPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredDevices = devices.filter((device) =>
+    matchesDeviceSearch(device, searchQuery),
+  );
+
   return (
     <section>
       <PageHeader
@@ -18,47 +115,26 @@ export function DeviceListPage() {
       />
 
       <div className="toolbar">
-        <input type="search" placeholder="Search devices..." />
+        <SearchInput
+          label="Search devices"
+          placeholder="Search devices..."
+          value={searchQuery}
+          onChange={setSearchQuery}
+        />
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Serial Number</th>
-            <th>Type</th>
-            <th>Brand</th>
-            <th>Model</th>
-            <th>Customer ID</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr>
-            <td>1</td>
-            <td>ABC123</td>
-            <td>Phone</td>
-            <td>Apple</td>
-            <td>iPhone 13</td>
-            <td>1</td>
-            <td>
-              <Link to="/devices/1">View</Link>
-            </td>
-          </tr>
-          <tr>
-            <td>2</td>
-            <td>XYZ789</td>
-            <td>Laptop</td>
-            <td>Dell</td>
-            <td>XPS 13</td>
-            <td>2</td>
-            <td>
-              <Link to="/devices/2">View</Link>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      {filteredDevices.length > 0 ? (
+        <DataTable
+          columns={deviceColumns}
+          rows={filteredDevices}
+          getRowKey={(device) => device.id}
+        />
+      ) : (
+        <EmptyState
+          title="No devices found"
+          description="Adjust your search or create a new device record."
+        />
+      )}
     </section>
   );
 }
