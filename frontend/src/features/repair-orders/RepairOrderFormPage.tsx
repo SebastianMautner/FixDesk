@@ -1,12 +1,19 @@
 import { Link, useParams } from "react-router-dom";
 
+import { PageHeader } from "../../shared/components/PageHeader";
+
+/**
+ * Shows the repair order form page for creating or editing repair jobs.
+ */
 export function RepairOrderFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
 
   return (
     <section>
-      <h1>{isEditMode ? "Edit Repair Order" : "Create Repair Order"}</h1>
+      <PageHeader
+        title={isEditMode ? "Edit Repair Order" : "Create Repair Order"}
+      />
 
       <form>
         <label>

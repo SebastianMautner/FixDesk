@@ -1,58 +1,119 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { DataTable } from "../../shared/components/DataTable";
+import { EmptyState } from "../../shared/components/EmptyState";
+import { PageHeader } from "../../shared/components/PageHeader";
+import { SearchInput } from "../../shared/components/SearchInput";
+
+type Customer = {
+  id: number;
+  surname: string;
+  name: string;
+  email: string;
+  phone: string;
+};
+
+const customers: Customer[] = [
+  {
+    id: 1,
+    surname: "Smith",
+    name: "Anna",
+    email: "anna@example.com",
+    phone: "+49 ...",
+  },
+  {
+    id: 2,
+    surname: "Meyer",
+    name: "Max",
+    email: "max@example.com",
+    phone: "+49 ...",
+  },
+];
+
+const customerColumns = [
+  {
+    header: "ID",
+    render: (customer: Customer) => customer.id,
+  },
+  {
+    header: "Surname",
+    render: (customer: Customer) => customer.surname,
+  },
+  {
+    header: "Name",
+    render: (customer: Customer) => customer.name,
+  },
+  {
+    header: "Email",
+    render: (customer: Customer) => customer.email,
+  },
+  {
+    header: "Phone",
+    render: (customer: Customer) => customer.phone,
+  },
+  {
+    header: "Action",
+    render: (customer: Customer) => (
+      <Link to={`/customers/${customer.id}`}>View</Link>
+    ),
+  },
+];
+
+/**
+ * Shows the customer overview page with search input and customer table.
+ */
 export function CustomerListPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  const filteredCustomers = customers.filter((customer) => {
+    const searchableCustomerText = [
+      customer.id,
+      customer.surname,
+      customer.name,
+      customer.email,
+      customer.phone,
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return searchableCustomerText.includes(normalizedSearchQuery);
+  });
+
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <h1>Customers</h1>
-          <p>Overview of repair shop customers.</p>
-        </div>
-
-        <Link className="button-link" to="/customers/new">
-          Add Customer
-        </Link>
-      </header>
+      <PageHeader
+        title="Customers"
+        description="Overview of repair shop customers."
+        action={{
+          label: "Add Customer",
+          to: "/customers/new",
+        }}
+      />
 
       <div className="toolbar">
-        <input type="search" placeholder="Search customers..." />
+        <SearchInput
+          label="Search customers"
+          placeholder="Search customers..."
+          value={searchQuery}
+          onChange={setSearchQuery}
+        />
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Surname</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr>
-            <td>1</td>
-            <td>Smith</td>
-            <td>Anna</td>
-            <td>anna@example.com</td>
-            <td>+49 ...</td>
-            <td>
-              <Link to="/customers/1">View</Link>
-            </td>
-          </tr>
-          <tr>
-            <td>2</td>
-            <td>Meyer</td>
-            <td>Max</td>
-            <td>max@example.com</td>
-            <td>+49 ...</td>
-            <td>
-              <Link to="/customers/2">View</Link>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      {filteredCustomers.length > 0 ? (
+        <DataTable
+          columns={customerColumns}
+          rows={filteredCustomers}
+          getRowKey={(customer) => customer.id}
+        />
+      ) : (
+        <EmptyState
+          title="No customers found"
+          description="Adjust your search or create a new customer record."
+        />
+      )}
     </section>
   );
 }
