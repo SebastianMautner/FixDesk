@@ -1,7 +1,7 @@
 export type Customer = {
-  id: string;
+  id: number;
   surname: string;
   name: string;
-  eMail: string;
+  email: string;
   phone: string
 };

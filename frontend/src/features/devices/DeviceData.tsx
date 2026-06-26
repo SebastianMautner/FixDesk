@@ -1,12 +1,4 @@
-export type Device = {
-  id: number;
-  serialNumber: string;
-  type: string;
-  brand: string;
-  model: string;
-  customerId: number;
-  notes: string;
-};
+import type { Device } from "../../shared/types/Device"
 
 export const deviceDummy1: Device = {
     id: 1,

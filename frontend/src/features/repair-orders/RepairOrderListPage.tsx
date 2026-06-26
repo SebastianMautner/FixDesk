@@ -6,8 +6,8 @@ import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
 import { StatusBadge } from "../../shared/components/StatusBadge";
-import { OrderStatus, type OrderStatus as OrderStatusType } from "../../shared/types";
-import { orderDummy1, orderDummy2, type RepairOrder } from "./RepairOrderData";
+import { OrderStatus, type RepairOrder } from "../../shared/types";
+import { orderDummy1, orderDummy2 } from "./RepairOrderData";
 
 const repairOrders: RepairOrder[] = [
   orderDummy1,

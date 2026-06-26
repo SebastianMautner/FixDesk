@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { orderDummy1, orderDummy2 } from "./RepairOrderData";
+import { StatusBadge } from "../../shared/components/StatusBadge";
 
 const repairOrders = [
   orderDummy1,

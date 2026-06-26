@@ -1,10 +1,4 @@
-export type Customer = {
-  id: number;
-  surname: string;
-  name: string;
-  email: string;
-  phone: string;
-};
+import type { Customer } from "../../shared/types/Customer"
 
 export const customerDummy1: Customer = {
     id: 1,

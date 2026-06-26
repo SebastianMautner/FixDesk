@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { deviceDummy1, deviceDummy2, type Device } from "./DeviceData";
+import { deviceDummy1, deviceDummy2 } from "./DeviceData";
 import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
+import type { Device } from "../../shared/types/Device";
 
 
 

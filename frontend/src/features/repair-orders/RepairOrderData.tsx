@@ -1,14 +1,4 @@
-export type RepairOrder = {
-  id: number;
-  customerId: number;
-  deviceId: number;
-  status: string;
-  issueNotes: string;
-  receivedAt: string;
-  completedAt: string | undefined;
-  costEstimation: number;
-  finalCost: number | undefined;
-};
+import { type RepairOrder } from "../../shared/types"
 
 export const orderDummy1: RepairOrder = {
     id: 5,

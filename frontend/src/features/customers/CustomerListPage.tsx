@@ -5,7 +5,8 @@ import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
-import { customerDummy1, customerDummy2, type Customer } from "./CustomerData";
+import { customerDummy1, customerDummy2 } from "./CustomerData";
+import type { Customer } from "../../shared/types/Customer";
 
 const customers: Customer[] = [
   customerDummy1,
