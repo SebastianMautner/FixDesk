@@ -1,44 +1,72 @@
-# Repair Shop Management Frontend
+# FixDesk – Repair Shop Management Frontend
 
-This project is the React frontend prototype for an existing repair shop backend system developed in the Backend Systems module.
+FixDesk is a React frontend prototype for an internal repair shop management system.
 
-The application provides user-facing screens for managing:
+The application is developed for the Frontend Systems module and represents the frontend part of a repair shop workflow. It provides user-facing screens for managing customers, registered devices, and repair orders.
 
-* customers,
-* devices,
-* repair orders.
+The current version focuses on the frontend structure, reusable React components, navigation between views, basic interaction, and a realistic application flow using static scaffold data.
 
-The frontend is implemented with React, TypeScript, Vite, and React Router.
+## Current Prototype Status
 
-## Current Milestone
-
-This version represents the prototype milestone with reusable UI components and static scaffold data.
+This version represents the React prototype milestone.
 
 Implemented so far:
 
-* React TypeScript project setup with Vite
-* feature-based folder structure
-* global layout component
-* navigation bar
-* dashboard page
-* custom 404 page
-* frontend routing for list, detail, create, and edit views
-* customer pages
-* device pages
-* repair order pages
-* reusable page header component
-* reusable data table component
-* reusable search input component
-* reusable loading, error, and empty state components
-* static scaffold data for list and detail views
-* basic visual styling for layout, dashboard cards, tables, forms, detail cards, and state components
+- React + TypeScript project setup with Vite
+- React Router based navigation
+- shared application layout with FixDesk branding
+- dashboard page with navigation cards and static overview data
+- custom 404 page
+- customer list, detail, create, and edit views
+- device list, detail, create, and edit views
+- repair order list, detail, create, and edit views
+- reusable page header component
+- reusable data table component
+- reusable search input component
+- reusable form action component
+- reusable loading, error, and empty state components
+- reusable repair order status badge
+- shared TypeScript types for customers, devices, repair orders, and order statuses
+- local search for customer, device, and repair order lists
+- local status filter for repair orders
+- basic visual styling for layout, dashboard cards, tables, forms, detail cards, status badges, and state components
+
+The prototype already demonstrates the intended application flow:
+
+1. The user starts on the dashboard.
+2. The user navigates to customers, devices, or repair orders.
+3. The user can search or filter list views.
+4. The user can open detail pages from table entries.
+5. The user can access create and edit forms.
+6. Unknown routes display the custom FixDesk 404 page.
+
+## Tech Stack
+
+The frontend uses:
+
+- React
+- TypeScript
+- Vite
+- React Router
+- ESLint
+- CSS
+
+The currently used package versions can be found in `frontend/package.json`.
 
 ## Requirements
 
-* Node.js
-* npm
+To run the project locally, install:
+
+- Node.js
+- npm
 
 ## Setup
+
+Clone the repository and move into the frontend project folder:
+
+```bash
+cd frontend
+```
 
 Install dependencies:
 
@@ -66,17 +94,27 @@ To check whether the project builds successfully, run:
 npm run build
 ```
 
-This command should pass before changes are committed or merged.
+This command runs the TypeScript build and creates a production build with Vite.
+
+The build should pass before changes are committed or merged.
+
+## Linting
+
+To run ESLint, use:
+
+```bash
+npm run lint
+```
 
 ## Available Frontend Routes
 
-Dashboard page:
+Dashboard:
 
 ```text
 /
 ```
 
-Customer list, create, detail, and edit views:
+Customer views:
 
 ```text
 /customers
@@ -85,7 +123,7 @@ Customer list, create, detail, and edit views:
 /customers/:id/edit
 ```
 
-Device list, create, detail, and edit views:
+Device views:
 
 ```text
 /devices
@@ -94,7 +132,7 @@ Device list, create, detail, and edit views:
 /devices/:id/edit
 ```
 
-Repair order list, create, detail, and edit views:
+Repair order views:
 
 ```text
 /repair-orders
@@ -103,79 +141,101 @@ Repair order list, create, detail, and edit views:
 /repair-orders/:id/edit
 ```
 
-Fallback route:
+Unknown routes are handled by the React Router error element and display the custom FixDesk 404 page.
 
-```text
-*
-```
-
-Unknown routes display the custom 404 page.
-
-The frontend route `/repair-orders` will later communicate with the backend API endpoint `/orders`.
+The frontend route `/repair-orders` is intended to later communicate with the backend API endpoint `/orders`.
 
 ## Project Structure
 
 ```text
-src/
-|-- app/
-|   |-- router.tsx
+frontend/
+|-- public/
+|   |-- fixdesk-logo.png
 |
-|-- features/
-|   |-- customers/
-|   |   |-- CustomerListPage.tsx
-|   |   |-- CustomerDetailPage.tsx
-|   |   |-- CustomerFormPage.tsx
+|-- src/
+|   |-- app/
+|   |   |-- router.tsx
 |   |
-|   |-- devices/
-|   |   |-- DeviceListPage.tsx
-|   |   |-- DeviceDetailPage.tsx
-|   |   |-- DeviceFormPage.tsx
+|   |-- features/
+|   |   |-- customers/
+|   |   |   |-- CustomerData.tsx
+|   |   |   |-- CustomerDetailPage.tsx
+|   |   |   |-- CustomerFormPage.tsx
+|   |   |   |-- CustomerListPage.tsx
+|   |   |
+|   |   |-- devices/
+|   |   |   |-- DeviceData.tsx
+|   |   |   |-- DeviceDetailPage.tsx
+|   |   |   |-- DeviceFormPage.tsx
+|   |   |   |-- DeviceListPage.tsx
+|   |   |
+|   |   |-- repair-orders/
+|   |       |-- RepairOrderData.tsx
+|   |       |-- RepairOrderDetailPage.tsx
+|   |       |-- RepairOrderFormPage.tsx
+|   |       |-- RepairOrderListPage.tsx
 |   |
-|   |-- repair-orders/
-|       |-- RepairOrderListPage.tsx
-|       |-- RepairOrderDetailPage.tsx
-|       |-- RepairOrderFormPage.tsx
+|   |-- pages/
+|   |   |-- DashboardPage.tsx
+|   |   |-- NotFoundPage.tsx
+|   |
+|   |-- shared/
+|   |   |-- components/
+|   |   |   |-- DataTable.tsx
+|   |   |   |-- EmptyState.tsx
+|   |   |   |-- ErrorState.tsx
+|   |   |   |-- FormActions.tsx
+|   |   |   |-- Icons.tsx
+|   |   |   |-- Layout.tsx
+|   |   |   |-- LoadingState.tsx
+|   |   |   |-- Navbar.tsx
+|   |   |   |-- PageHeader.tsx
+|   |   |   |-- SearchInput.tsx
+|   |   |   |-- StatusBadge.tsx
+|   |   |
+|   |   |-- types/
+|   |       |-- Customer.ts
+|   |       |-- Device.ts
+|   |       |-- OrderStatus.ts
+|   |       |-- RepairOrder.ts
+|   |       |-- index.ts
+|   |
+|   |-- index.css
+|   |-- main.tsx
 |
-|-- pages/
-|   |-- DashboardPage.tsx
-|   |-- NotFoundPage.tsx
-|
-|-- shared/
-|   |-- components/
-|       |-- DataTable.tsx
-|       |-- EmptyState.tsx
-|       |-- ErrorState.tsx
-|       |-- Layout.tsx
-|       |-- LoadingState.tsx
-|       |-- Navbar.tsx
-|       |-- PageHeader.tsx
-|       |-- SearchInput.tsx
-|
-|-- index.css
-|-- main.tsx
+|-- package.json
+|-- vite.config.ts
+|-- tsconfig.json
 ```
 
 ## Shared Components
 
-The frontend includes reusable shared components under `src/shared/components`.
+The application uses reusable shared components under `src/shared/components`.
 
 ### Layout and Navigation
 
 `Layout.tsx` provides the shared application shell.
 
-`Navbar.tsx` provides the main navigation between dashboard, customer, device, and repair order pages.
+It contains the FixDesk header, logo, application title, subtitle, navigation, and main content area.
+
+`Navbar.tsx` provides navigation links for:
+
+- Dashboard
+- Customers
+- Devices
+- Repair Orders
 
 ### PageHeader
 
-`PageHeader.tsx` provides a reusable page header for list and form pages.
+`PageHeader.tsx` provides a reusable header for pages.
 
 It supports:
 
-* title,
-* optional description,
-* optional action link.
+- title
+- optional description
+- optional action link
 
-It is used on customer, device, and repair order pages to reduce repeated header markup.
+It is used on list and form pages to keep page headers consistent.
 
 ### DataTable
 
@@ -183,98 +243,128 @@ It is used on customer, device, and repair order pages to reduce repeated header
 
 It supports:
 
-* configurable table headers,
-* row rendering,
-* stable row keys,
-* custom cell content such as React Router links.
+- configurable column headers
+- custom row rendering
+- stable row keys
+- custom cell content, including React Router links and status badges
 
 It is used on the customer, device, and repair order list pages.
 
 ### SearchInput
 
-`SearchInput.tsx` provides a reusable accessible search field for overview and list pages.
+`SearchInput.tsx` provides a reusable accessible search field.
 
 It supports:
 
-* visible label text,
-* placeholder text,
-* controlled input value,
-* change handler.
+- visible label text
+- placeholder text
+- controlled input value
+- change handler
 
-It is used on the customer, device, and repair order list pages.
+It is used on customer, device, and repair order list pages.
+
+### FormActions
+
+`FormActions.tsx` provides reusable form buttons.
+
+It contains:
+
+- submit button
+- cancel link
+
+It is used on customer, device, and repair order form pages.
+
+### StatusBadge
+
+`StatusBadge.tsx` displays repair order statuses in a consistent visual format.
+
+It currently supports the following statuses:
+
+- `RECEIVED`
+- `IN_REPAIR`
+- `WAITING_FOR_PARTS`
+- `CANCELLED`
+- `COMPLETED`
 
 ### State Components
 
-The project includes reusable state components for future backend integration:
+The project includes reusable state components for later backend integration:
 
-* `LoadingState.tsx`
-* `ErrorState.tsx`
-* `EmptyState.tsx`
+- `LoadingState.tsx`
+- `ErrorState.tsx`
+- `EmptyState.tsx`
 
-These components follow the FixDesk visual style and can be reused across resource pages.
+`LoadingState` includes a gear-based loading animation fitting the repair shop theme.
 
-`LoadingState` includes a small gear-based loading animation fitting the repair shop theme.
+`EmptyState` is used when local search or filter results do not match any scaffold data.
 
-`EmptyState` is used as an example on the customer list page.
+`ErrorState` is prepared for future backend and request error handling.
 
-`LoadingState` is prepared as an example on the dashboard page for future async dashboard data.
+## Shared Types
+
+The application uses shared TypeScript types under `src/shared/types`.
+
+Currently included:
+
+- `Customer`
+- `Device`
+- `RepairOrder`
+- `OrderStatus`
+
+These types are used across the feature pages and static scaffold data to keep the frontend data model consistent.
 
 ## Static Data Limitation
 
-At this milestone, the application still uses static scaffold data directly inside frontend pages.
+The current prototype still uses static scaffold data directly inside the frontend.
 
 This means:
 
-* list pages do not fetch data from the backend yet,
-* detail pages show placeholder records,
-* create and edit forms are visual scaffolds only,
-* form submissions do not currently send data to the backend,
-* search and filter controls only work against local static scaffold data,
-* search and filter controls are not connected to backend queries yet.
+- list pages do not fetch data from the backend yet
+- detail pages use local placeholder records
+- create and edit forms are visual scaffolds only
+- form submissions do not currently send data to the backend
+- search works only on local scaffold data
+- the repair order status filter works only on local scaffold data
+- no data is persisted after page reload
 
-The current goal is to provide the frontend structure, routing, styling, and reusable UI components before backend integration.
+The current goal is to demonstrate frontend structure, navigation, styling, reusable components, and initial interaction before backend integration.
 
 ## Backend Integration Plan
 
 Backend integration is planned for a later milestone.
 
-Planned integration work includes:
+The next steps are:
 
-* connect customer list and detail views to the backend API,
-* connect device list and detail views to the backend API,
-* connect repair order list and detail views to the backend API,
-* implement create, update, and delete requests,
-* replace static scaffold data with API responses,
-* use `LoadingState` while requests are in progress,
-* use `ErrorState` when API requests fail,
-* use `EmptyState` when API responses contain no records,
-* connect `SearchInput` to real backend search or filtering behavior,
-* connect repair order status filtering to real data,
-* add form validation,
-* add pagination where needed.
+- replace static scaffold data with backend API calls
+- connect customer, device, and repair order list pages to backend endpoints
+- connect detail pages to backend records
+- implement create and edit form submissions
+- add loading and error states around real API requests
+- validate form input before submitting data
+- keep frontend routes aligned with backend resources
 
-## Technical Decisions
+The repair order frontend route `/repair-orders` is expected to map to the backend order resource.
 
-The scaffold uses a feature-based structure. Each main resource of the repair shop system has its own folder under `src/features`.
+## Documentation
 
-The application uses React Router for navigation between pages. The layout, navigation, page headers, data tables, search inputs, and state components are implemented as shared components so they can be reused across all views.
+Additional project documents are stored in the `Documentation/` folder.
 
-The current component structure keeps the frontend simple while preparing the project for future API integration.
+Current documentation files include:
 
-At this milestone, the application uses static placeholder data. Backend integration will be added in a later milestone.
+```text
+Documentation/
+|-- DesignDraft.pdf
+|-- ProjectDescription.pdf
+|-- ProjectScaffoldDocumentation.pdf
+```
 
-## Planned Next Steps
+## Current Verification
 
-* connect list views to the backend API
-* connect detail views to the backend API
-* implement create, update, and delete requests
-* connect forms to backend operations
-* add validation for form inputs
-* connect search and filter controls to backend data
-* add pagination
-* improve responsive behavior
-* add automated tests for reusable components and page rendering
+The project was checked with:
 
-## AI Usage Statement
+```bash
+npm install
+npm run build
+```
 
-This prototype, component structure, and README were drafted and revised with the support of ChatGPT. The team used the tool to improve structure, wording, implementation planning, and documentation clarity. All project-specific decisions, implementation details, and final content were reviewed and approved by the team.
+The production build completed successfully.
