@@ -90,11 +90,6 @@ function matchesRepairOrderSearch(
 /**
  * Shows the repair order overview page with search, status filter, and repair order table.
  */
-import { PageHeader } from "../../shared/components/PageHeader";
-
-/**
- * Shows the repair order overview page with search, status filter, and repair order table.
- */
 export function RepairOrderListPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
