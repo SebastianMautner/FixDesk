@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 
 import { LoadingState } from "../shared/components/LoadingState";
+import { StatusBadge } from "../shared/components/StatusBadge";
+import { OrderStatus } from "../shared/types";
 
 type IconProps = {
   className?: string;
@@ -169,7 +171,7 @@ export function DashboardPage() {
               <td>Anna Smith</td>
               <td>iPhone 13</td>
               <td>
-                <span className="status-badge">IN_REPAIR</span>
+                <StatusBadge status={OrderStatus.IN_REPAIR} />
               </td>
               <td>
                 <Link to="/repair-orders/5">View</Link>
@@ -181,7 +183,7 @@ export function DashboardPage() {
               <td>Max Meyer</td>
               <td>Dell XPS 13</td>
               <td>
-                <span className="status-badge">WAITING_FOR_PARTS</span>
+                <StatusBadge status={OrderStatus.WAITING_FOR_PARTS} />
               </td>
               <td>
                 <Link to="/repair-orders/6">View</Link>

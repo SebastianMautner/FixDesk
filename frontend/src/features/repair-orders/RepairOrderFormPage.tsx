@@ -1,5 +1,6 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
+import { FormActions } from "../../shared/components/FormActions";
 import { PageHeader } from "../../shared/components/PageHeader";
 
 /**
@@ -62,10 +63,10 @@ export function RepairOrderFormPage() {
           </select>
         </label>
 
-        <div className="actions">
-          <button type="submit">Save Repair Order</button>
-          <Link to="/repair-orders">Cancel</Link>
-        </div>
+        <FormActions
+          submitLabel="Save Repair Order"
+          cancelTo="/repair-orders"
+        />
       </form>
     </section>
   );
