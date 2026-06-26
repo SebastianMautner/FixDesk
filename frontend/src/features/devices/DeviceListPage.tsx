@@ -1,37 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-
+import { deviceDummy1, deviceDummy2 } from "./DeviceData";
 import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
+import type { Device } from "../../shared/types/Device";
 
-type Device = {
-  id: number;
-  serialNumber: string;
-  type: string;
-  brand: string;
-  model: string;
-  customerId: number;
-};
+
 
 const devices: Device[] = [
-  {
-    id: 1,
-    serialNumber: "ABC123",
-    type: "Phone",
-    brand: "Apple",
-    model: "iPhone 13",
-    customerId: 1,
-  },
-  {
-    id: 2,
-    serialNumber: "XYZ789",
-    type: "Laptop",
-    brand: "Dell",
-    model: "XPS 13",
-    customerId: 2,
-  },
+    deviceDummy1,
+    deviceDummy2
 ];
 
 const deviceColumns = [
