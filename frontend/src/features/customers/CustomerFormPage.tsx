@@ -1,5 +1,4 @@
-import { useParams } from "react-router-dom";
-
+import { useParams, useNavigate } from "react-router-dom";
 import { FormActions } from "../../shared/components/FormActions";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { useEffect, useState } from "react";
@@ -12,6 +11,7 @@ export function CustomerFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
   const [etag, setEtag] = useState<string>();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!id) return;
@@ -24,7 +24,7 @@ export function CustomerFormPage() {
     }
 
     loadCustomer();
-}, [id]);
+  }, [id]);
 
   const [customer, setCustomer] = useState({
     surname: "",
@@ -79,8 +79,17 @@ export function CustomerFormPage() {
           Number(id),
           customer,
           etag === undefined ? "" : etag);
+          navigate(`/customers/${id}`)
       } else {
-        await createCustomer(customer);
+        const response = await createCustomer(customer);
+        const location = response.headers.get("Location");
+
+        if (location) {
+            const url = new URL(location);
+            const id = url.pathname.split("/").pop();
+
+            navigate(`/customers/${id}`);
+        }
       }
     }
     catch (err) {
