@@ -1,8 +1,9 @@
 import { httpClient } from "../../shared/api/httpClient";
 import type { Customer } from "../../shared/types";
 
-export function getCustomers() {
-    return httpClient.get<Customer[]>("/customers");
+
+export function getCustomers(endpoint = "/customers") {
+    return httpClient.get<Customer[]>(endpoint);
 }
 
 export function getCustomer(id: number) {
