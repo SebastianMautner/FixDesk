@@ -9,7 +9,12 @@ export function getCustomer(id: number) {
     return httpClient.get<Customer>(`/customers/${id}`);
 }
 
-export type CustomerInput = Omit<Customer, "id">;
+export type CustomerInput = {
+    surname: string;
+    name: string;
+    email: string;
+    phone: string;
+};
 
 export function createCustomer(customer: CustomerInput) {
     return httpClient.post<void>("/customers", customer);

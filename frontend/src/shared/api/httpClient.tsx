@@ -11,13 +11,14 @@ async function request<T>(
     const url = 
         `${API_BASE_URL.replace(/\/$/, "")}/${endpoint.replace(/^\//, "")}`;
 
+    const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers ?? {}),
+    };
     try {
         response = await fetch(url, {
-            headers: {
-                "Content-Type": "application/json",
-                ...options.headers,
-            },
             ...options,
+            headers,
         });
     }
     catch (error){
@@ -58,10 +59,24 @@ async function request<T>(
         return {
             data: undefined as T,
             etag,
-            headers: response.headers
+            headers: response.headers,
         };
     }
-    
+
+    const contentLength = response.headers.get("content-length");
+    const contentType = response.headers.get("content-type");
+
+    if (
+        contentLength === "0" ||
+        !contentType?.includes("application/json")
+    ) {
+        return {
+            data: undefined as T,
+            etag,
+            headers: response.headers,
+        };
+    }
+
     const data = await response.json();
 
     return {
