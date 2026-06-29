@@ -85,7 +85,6 @@ export function CustomerFormPage() {
     }
     catch (err) {
       console.error("Submit failed:", err);
-      alert(JSON.stringify(err));
     }
   }
 }
