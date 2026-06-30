@@ -1,5 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { customerDummy1, customerDummy2 } from "./CustomerData";
+import { deleteCustomer } from "./CustomerApi";
+import { useNavigate } from "react-router-dom";
 
 const customers = [
   customerDummy1,
@@ -9,6 +11,7 @@ const customers = [
 export function CustomerDetailPage() {
   const { id } = useParams();
   const customer = customers.find((entry) => entry.id === Number(id));
+  const navigate = useNavigate();
 
   if (!customer) {
     return (
@@ -43,6 +46,12 @@ export function CustomerDetailPage() {
           <span className="record-card__tag">Customer</span>
 
           <div className="actions">
+            <button
+                type="button"
+                onClick={handleDelete}
+            >
+                Delete Customer
+            </button>
             <Link className="button-link" to={`/customers/${customer.id}/edit`}>
               Edit Customer
             </Link>
@@ -52,4 +61,24 @@ export function CustomerDetailPage() {
       </div>
     </section>
   );
+
+  async function handleDelete() {
+    if (!customer) return;
+
+    const confirmed = window.confirm(
+        `Delete customer ${customer.name} ${customer.surname}?`
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        await deleteCustomer(customer.id);
+        navigate("/customers");
+    } catch (err) {
+        console.error(err);
+    }
 }
+}
+
