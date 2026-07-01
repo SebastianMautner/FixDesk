@@ -1,8 +1,8 @@
 import { httpClient } from "../../shared/api/httpClient";
 import type { Device } from "../../shared/types";
 
-export function getDevices() {
-    return httpClient.get<Device[]>("/devices");
+export function getDevices(endpoint = "/devices") {
+    return httpClient.get<Device[]>(endpoint);
 }
 
 export function getDevice(id: number) {
