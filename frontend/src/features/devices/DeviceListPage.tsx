@@ -1,18 +1,14 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { deviceDummy1, deviceDummy2 } from "./DeviceData";
 import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
+import { ErrorState } from "../../shared/components/ErrorState";
+import { LoadingState } from "../../shared/components/LoadingState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
+import { parseLinks } from "../../shared/api/httpClient";
 import type { Device } from "../../shared/types/Device";
-
-
-
-const devices: Device[] = [
-    deviceDummy1,
-    deviceDummy2
-];
+import { getDevices } from "./DeviceApi";
 
 const deviceColumns = [
   {
@@ -45,43 +41,51 @@ const deviceColumns = [
   },
 ];
 
-function matchesDeviceSearch(device: Device, searchQuery: string) {
-  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-
-  if (normalizedSearchQuery === "") {
-    return true;
-  }
-
-  const isNumericSearch = /^\d+$/.test(normalizedSearchQuery);
-
-  if (isNumericSearch) {
-    return (
-      String(device.id) === normalizedSearchQuery ||
-      String(device.customerId) === normalizedSearchQuery
-    );
-  }
-
-  const searchableDeviceFields = [
-    device.serialNumber,
-    device.type,
-    device.brand,
-    device.model,
-  ];
-
-  return searchableDeviceFields.some((field) =>
-    field.toLowerCase().includes(normalizedSearchQuery),
-  );
-}
-
 /**
- * Shows the device overview page with search input and device table.
+ * Shows the device overview page with backend-loaded devices and local search.
  */
 export function DeviceListPage() {
+  const [devices, setDevices] = useState<Device[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [nextDevicesUrl, setNextDevicesUrl] = useState<string | null>(null);
 
-  const filteredDevices = devices.filter((device) =>
-    matchesDeviceSearch(device, searchQuery),
-  );
+  const loadDevices = useCallback(async (endpoint = "/devices", append = false) => {
+    try {
+      setError(null);
+
+      if (!append) {
+        setIsLoading(true);
+      }
+
+      const response = await getDevices(endpoint);
+      const links = parseLinks(response.headers.get("Link"));
+
+      setDevices((currentDevices) =>
+        append ? [...currentDevices, ...response.data] : response.data,
+      );
+      setNextDevicesUrl(links.next ?? null);
+    } catch {
+      setError("The backend request failed. Check whether the API is running and reachable.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const trimmedQuery = searchQuery.trim();
+      const endpoint = trimmedQuery
+        ? `/devices?size=20&query=${encodeURIComponent(trimmedQuery)}`
+        : "/devices?size=20";
+
+      // Loading backend data on page entry and search changes intentionally updates local page state.
+      void loadDevices(endpoint);
+    }, 250);
+
+    return () => window.clearTimeout(timeout);
+  }, [loadDevices, searchQuery]);
 
   return (
     <section>
@@ -101,15 +105,34 @@ export function DeviceListPage() {
           value={searchQuery}
           onChange={setSearchQuery}
         />
+
+        {nextDevicesUrl && (
+          <button type="button" onClick={loadMoreDevices}>
+            Load more devices
+          </button>
+        )}
       </div>
 
-      {filteredDevices.length > 0 ? (
+      {isLoading && (
+        <LoadingState
+          title="Loading devices"
+          description="Fetching registered devices from the backend."
+        />
+      )}
+
+      {!isLoading && error && (
+        <ErrorState title="Devices could not be loaded" description={error} />
+      )}
+
+      {!isLoading && !error && devices.length > 0 && (
         <DataTable
           columns={deviceColumns}
-          rows={filteredDevices}
+          rows={devices}
           getRowKey={(device) => device.id}
         />
-      ) : (
+      )}
+
+      {!isLoading && !error && devices.length === 0 && (
         <EmptyState
           title="No devices found"
           description="Adjust your search or create a new device record."
@@ -117,4 +140,11 @@ export function DeviceListPage() {
       )}
     </section>
   );
+
+
+  function loadMoreDevices() {
+    if (!nextDevicesUrl) return;
+
+    loadDevices(nextDevicesUrl, true);
+  }
 }

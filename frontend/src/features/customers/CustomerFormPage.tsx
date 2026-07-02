@@ -10,6 +10,12 @@ import { createCustomer, getCustomer, updateCustomer } from "./CustomerApi";
 export function CustomerFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
+  const [customer, setCustomer] = useState({
+    surname: "",
+    name: "",
+    email: "",
+    phone: "",
+  });
   const [etag, setEtag] = useState<string>();
   const navigate = useNavigate();
 
@@ -25,13 +31,6 @@ export function CustomerFormPage() {
 
     loadCustomer();
   }, [id]);
-
-  const [customer, setCustomer] = useState({
-    surname: "",
-    name: "",
-    email: "",
-    phone: "",
-  });
 
   return (
     <section>
@@ -85,7 +84,7 @@ export function CustomerFormPage() {
         const location = response.headers.get("Location");
 
         if (location) {
-            const url = new URL(location);
+            const url = new URL(location, window.location.origin);
             const id = url.pathname.split("/").pop();
 
             navigate(`/customers/${id}`);
