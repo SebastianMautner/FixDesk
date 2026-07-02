@@ -165,12 +165,28 @@ function formatReceivedAt(value: string) {
   return `${year}-${month}-${day} ${hours}:${minutes}`;
 }
 
-function formatCompletedAt(repairOrder: RepairOrder) {
+function isEmptyCompletedAtValue(value: string | undefined) {
+  if (value === undefined || value === "") {
+    return true;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return false;
+  }
+
+  return date.getFullYear() <= 1971;
+}
+
+function formatCompletedAt(repairOrder: RepairOrder, emptyValue = "—") {
   const completedAt = repairOrder.completedAt ?? repairOrder.completion;
 
-  return completedAt === undefined || completedAt === ""
-    ? "—"
-    : formatReceivedAt(completedAt);
+  if (!completedAt || isEmptyCompletedAtValue(completedAt)) {
+    return emptyValue;
+  }
+
+  return formatReceivedAt(completedAt);
 }
 
 function getVisibleRange(pagination: RepairOrderPagination, rowCount: number) {
@@ -376,6 +392,11 @@ export function RepairOrderListPage() {
             value: (repairOrder) => formatDeviceId(repairOrder.deviceId),
           },
           {
+            header: "Issue Notes",
+            xmlTag: "issueNotes",
+            value: (repairOrder) => repairOrder.issueNotes,
+          },
+          {
             header: "Status",
             xmlTag: "status",
             value: (repairOrder) => repairOrder.status,
@@ -388,7 +409,7 @@ export function RepairOrderListPage() {
           {
             header: "Completed At",
             xmlTag: "completedAt",
-            value: (repairOrder) => formatCompletedAt(repairOrder),
+            value: (repairOrder) => formatCompletedAt(repairOrder, ""),
           },
         ],
       });

@@ -23,8 +23,19 @@ function formatExportValue(value: unknown) {
   return String(value);
 }
 
+function sanitizeCsvFormulaValue(value: string) {
+  const startsWithFormulaTrigger = /^\s*[=+\-@]/.test(value);
+  const startsWithControlWhitespace = /^[\t\r\n]/.test(value);
+
+  if (startsWithFormulaTrigger || startsWithControlWhitespace) {
+    return `'${value}`;
+  }
+
+  return value;
+}
+
 function escapeCsvValue(value: unknown) {
-  const formattedValue = formatExportValue(value);
+  const formattedValue = sanitizeCsvFormulaValue(formatExportValue(value));
 
   if (
     formattedValue.includes(",")
