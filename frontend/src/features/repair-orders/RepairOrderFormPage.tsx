@@ -64,14 +64,6 @@ function formatCustomerCode(customerId: number) {
   return `#CUST-${customerId.toString().padStart(4, "0")}`;
 }
 
-function getDeviceLabel(device: Device) {
-  return `${formatDeviceCode(device.id)} — ${device.brand} ${device.model} (${device.serialNumber})`;
-}
-
-function getCustomerLabel(customer: Customer) {
-  return `${formatCustomerCode(customer.id)} — ${customer.surname}, ${customer.name}`;
-}
-
 function mergeCustomers(
   baseCustomers: Customer[],
   customerToEnsure: Customer | null,
@@ -98,10 +90,41 @@ function mergeDevices(
   return isAlreadyLoaded ? baseDevices : [deviceToEnsure, ...baseDevices];
 }
 
+function customerMatchesSearch(customer: Customer, searchTerm: string) {
+  const normalizedSearchTerm = searchTerm.trim().toLowerCase();
+
+  if (!normalizedSearchTerm) return true;
+
+  return [
+    customer.id.toString(),
+    formatCustomerCode(customer.id),
+    customer.name,
+    customer.surname,
+    customer.email,
+    customer.phone,
+  ].some((value) => value.toLowerCase().includes(normalizedSearchTerm));
+}
+
+function deviceMatchesSearch(device: Device, searchTerm: string) {
+  const normalizedSearchTerm = searchTerm.trim().toLowerCase();
+
+  if (!normalizedSearchTerm) return true;
+
+  return [
+    device.id.toString(),
+    formatDeviceCode(device.id),
+    device.serialNumber,
+    device.type,
+    device.brand,
+    device.model,
+    device.notes,
+  ].some((value) => value.toLowerCase().includes(normalizedSearchTerm));
+}
+
 /**
  * Shows the repair order form page for creating or editing repair jobs.
- * The form only exposes fields supported by the current backend model and can
- * preselect both the customer and device when opened from a device record.
+ * Customer and device selection use searchable archive lists instead of large
+ * dropdowns, while the saved payload still only contains backend-supported fields.
  */
 export function RepairOrderFormPage() {
   const { id } = useParams();
@@ -111,6 +134,8 @@ export function RepairOrderFormPage() {
   const [repairOrder, setRepairOrder] = useState<OrderInput>(createEmptyRepairOrder);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [deviceSearch, setDeviceSearch] = useState("");
   const [nextCustomersUrl, setNextCustomersUrl] = useState<string | null>(null);
   const [nextDevicesUrl, setNextDevicesUrl] = useState<string | null>(null);
   const [etag, setEtag] = useState<string>();
@@ -144,6 +169,16 @@ export function RepairOrderFormPage() {
 
     return devices.filter((device) => device.customerId === repairOrder.customerId);
   }, [devices, repairOrder.customerId]);
+
+  const filteredCustomers = useMemo(
+    () => customers.filter((customer) => customerMatchesSearch(customer, customerSearch)),
+    [customers, customerSearch],
+  );
+
+  const filteredDevices = useMemo(
+    () => availableDevices.filter((device) => deviceMatchesSearch(device, deviceSearch)),
+    [availableDevices, deviceSearch],
+  );
 
   const selectedCustomer = customers.find(
     (customer) => customer.id === repairOrder.customerId,
@@ -284,216 +319,285 @@ export function RepairOrderFormPage() {
       {error && <ErrorState title="Repair order form error" description={error} />}
 
       <form className="device-record-form repair-order-record-form" onSubmit={handleSubmit}>
-        <div className="record-module record-module--form repair-order-form-module">
-          <div className="device-form-module-header repair-order-form-module-header">
-            <div>
-              <h2>{isEditMode ? "Ticket Data" : "Service Queue Entry"}</h2>
-              <p>Register customer, hardware target, status, dates, notes, and cost fields.</p>
-            </div>
-            <span>{isEditMode ? "MODE: UPDATE" : "MODE: INTAKE"}</span>
-          </div>
-
-          <div className="device-form-section">
-            <span>01</span>
-            <fieldset className="device-form-section__fields">
-              <legend>Entity Selection</legend>
-
-              <div className="customer-record-form-fields customer-record-form-fields--two">
-                <label className="record-form-field">
-                  Customer
-                  <div className="repair-order-select-stack">
-                    <select
-                      name="customerId"
-                      value={repairOrder.customerId}
-                      onChange={handleChange}
-                      required
-                    >
-                      <option value={-1} disabled>
-                        Select an existing customer
-                      </option>
-
-                      {customers.map((customer) => (
-                        <option key={customer.id} value={customer.id}>
-                          {getCustomerLabel(customer)}
-                        </option>
-                      ))}
-                    </select>
-
-                    {nextCustomersUrl ? (
-                      <button type="button" onClick={loadMoreCustomers}>
-                        Load More Customers
-                      </button>
-                    ) : null}
-                  </div>
-                </label>
-
-                <label className="record-form-field">
-                  Associated Device
-                  <div className="repair-order-select-stack">
-                    <select
-                      name="deviceId"
-                      value={repairOrder.deviceId}
-                      onChange={handleChange}
-                      required
-                      disabled={repairOrder.customerId < 1}
-                    >
-                      <option value={-1} disabled>
-                        {repairOrder.customerId < 1
-                          ? "Select a customer first"
-                          : "Select an existing device"}
-                      </option>
-
-                      {availableDevices.map((device) => (
-                        <option key={device.id} value={device.id}>
-                          {getDeviceLabel(device)}
-                        </option>
-                      ))}
-                    </select>
-
-                    {nextDevicesUrl ? (
-                      <button type="button" onClick={loadMoreDevices}>
-                        Load More Devices
-                      </button>
-                    ) : null}
-                  </div>
-                </label>
+        <div className="repair-order-record-form-grid">
+          <aside className="repair-order-picker-column" aria-label="Service target selection">
+            <section className="record-module device-customer-link-module repair-order-picker-module">
+              <div className="record-module__header">
+                <h2>Customer Link</h2>
               </div>
 
-              {selectedCustomer && selectedDevice ? (
-                <div className="repair-order-target-summary">
-                  <span>Selected Target</span>
-                  <strong>
-                    {selectedCustomer.name} {selectedCustomer.surname}
-                  </strong>
-                  <small>
-                    {formatDeviceCode(selectedDevice.id)} // {selectedDevice.brand} {selectedDevice.model}
-                  </small>
-                </div>
-              ) : null}
-
-              {repairOrder.customerId > 0 && availableDevices.length === 0 ? (
-                <p className="repair-order-form-hint">
-                  No loaded devices belong to this customer yet. Create a device first or load more devices.
-                </p>
-              ) : null}
-            </fieldset>
-          </div>
-
-          <div className="device-form-section">
-            <span>02</span>
-            <fieldset className="device-form-section__fields">
-              <legend>Diagnostic Data</legend>
-
-              <label className="record-form-field">
-                Initial Issue Report
-                <textarea
-                  name="issueNotes"
-                  value={repairOrder.issueNotes}
-                  onChange={handleChange}
-                  placeholder="Enter repair intake notes..."
-                  required
+              <label className="device-customer-search">
+                Select Customer Entry
+                <input
+                  type="search"
+                  value={customerSearch}
+                  onChange={(event) => setCustomerSearch(event.target.value)}
+                  placeholder="Search customer archive..."
                 />
               </label>
 
-              <div className="customer-record-form-fields customer-record-form-fields--two">
-                <label className="record-form-field">
-                  Received Date
-                  <input
-                    type="date"
-                    name="receivedAt"
-                    value={repairOrder.receivedAt}
-                    onChange={handleChange}
-                    required
-                  />
-                </label>
+              {selectedCustomer && (
+                <div className="selected-customer-panel">
+                  <span>Selected Customer</span>
+                  <strong>
+                    {selectedCustomer.surname}, {selectedCustomer.name}
+                  </strong>
+                  <small>{formatCustomerCode(selectedCustomer.id)}</small>
+                </div>
+              )}
 
-                <label className="record-form-field">
-                  Completed Date
-                  <input
-                    type="date"
-                    name="completion"
-                    value={repairOrder.completion ?? ""}
-                    onChange={handleChange}
-                  />
-                </label>
+              <div
+                className="device-customer-scroll-list repair-order-picker-list"
+                role="listbox"
+                aria-label="Customer archive entries"
+              >
+                {filteredCustomers.length > 0 ? (
+                  filteredCustomers.map((customer) => {
+                    const isSelected = customer.id === repairOrder.customerId;
+
+                    return (
+                      <button
+                        key={customer.id}
+                        type="button"
+                        className={isSelected
+                          ? "device-customer-entry device-customer-entry--selected"
+                          : "device-customer-entry"}
+                        onClick={() => selectCustomer(customer.id)}
+                        role="option"
+                        aria-selected={isSelected}
+                      >
+                        <span>{formatCustomerCode(customer.id)}</span>
+                        <strong>{customer.surname}, {customer.name}</strong>
+                        <small>{customer.email}</small>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="device-customer-empty">No loaded customers match this query.</p>
+                )}
               </div>
-            </fieldset>
-          </div>
 
-          <div className="device-form-section">
-            <span>03</span>
-            <fieldset className="device-form-section__fields">
-              <legend>State &amp; Cost</legend>
+              <div className="device-customer-actions">
+                {nextCustomersUrl && (
+                  <button type="button" onClick={loadMoreCustomers}>
+                    Load More Customers
+                  </button>
+                )}
 
-              <div className="customer-record-form-fields customer-record-form-fields--three">
-                <label className="record-form-field">
-                  Ticket Status
-                  <select
-                    name="status"
-                    value={repairOrder.status}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value={OrderStatus.RECEIVED}>RECEIVED</option>
-                    <option value={OrderStatus.IN_REPAIR}>IN_REPAIR</option>
-                    <option value={OrderStatus.WAITING_FOR_PARTS}>WAITING_FOR_PARTS</option>
-                    <option value={OrderStatus.CANCELLED}>CANCELLED</option>
-                    <option value={OrderStatus.COMPLETED}>COMPLETED</option>
-                  </select>
-                </label>
-
-                <label className="record-form-field">
-                  Cost Estimate
-                  <input
-                    type="number"
-                    name="costEstimation"
-                    value={repairOrder.costEstimation}
-                    min="0"
-                    step="0.01"
-                    onChange={handleChange}
-                    required
-                  />
-                </label>
-
-                <label className="record-form-field">
-                  Final Cost
-                  <input
-                    type="number"
-                    name="finalCost"
-                    value={repairOrder.finalCost ?? ""}
-                    min="0"
-                    step="0.01"
-                    onChange={handleChange}
-                    placeholder="Optional"
-                  />
-                </label>
+                <Link to="/customers/new">New Customer Record</Link>
               </div>
-            </fieldset>
-          </div>
+            </section>
 
-          <div className="record-form-actions">
-            <div className="record-form-ready">
-              <span />
-              {repairOrder.customerId > 0 && repairOrder.deviceId > 0
-                ? "Ready for service queue"
-                : "Target selection required"}
+            <section className="record-module device-customer-link-module repair-order-picker-module">
+              <div className="record-module__header">
+                <h2>Device Link</h2>
+              </div>
+
+              <label className="device-customer-search">
+                Select Device Entry
+                <input
+                  type="search"
+                  value={deviceSearch}
+                  onChange={(event) => setDeviceSearch(event.target.value)}
+                  placeholder={repairOrder.customerId < 1
+                    ? "Select customer first..."
+                    : "Search device archive..."}
+                  disabled={repairOrder.customerId < 1}
+                />
+              </label>
+
+              {selectedDevice && (
+                <div className="selected-customer-panel">
+                  <span>Selected Device</span>
+                  <strong>
+                    {selectedDevice.brand} {selectedDevice.model}
+                  </strong>
+                  <small>{formatDeviceCode(selectedDevice.id)} // {selectedDevice.serialNumber}</small>
+                </div>
+              )}
+
+              <div
+                className="device-customer-scroll-list repair-order-picker-list"
+                role="listbox"
+                aria-label="Device archive entries"
+              >
+                {repairOrder.customerId < 1 ? (
+                  <p className="device-customer-empty">Select a customer to show matching devices.</p>
+                ) : filteredDevices.length > 0 ? (
+                  filteredDevices.map((device) => {
+                    const isSelected = device.id === repairOrder.deviceId;
+
+                    return (
+                      <button
+                        key={device.id}
+                        type="button"
+                        className={isSelected
+                          ? "device-customer-entry device-customer-entry--selected"
+                          : "device-customer-entry"}
+                        onClick={() => selectDevice(device)}
+                        role="option"
+                        aria-selected={isSelected}
+                      >
+                        <span>{formatDeviceCode(device.id)}</span>
+                        <strong>{device.brand} {device.model}</strong>
+                        <small>{device.type} // {device.serialNumber}</small>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="device-customer-empty">No loaded devices match this customer and query.</p>
+                )}
+              </div>
+
+              <div className="device-customer-actions">
+                {nextDevicesUrl && (
+                  <button type="button" onClick={loadMoreDevices}>
+                    Load More Devices
+                  </button>
+                )}
+
+                <Link to={repairOrder.customerId > 0
+                  ? `/devices/new?customerId=${repairOrder.customerId}`
+                  : "/devices/new"}
+                >
+                  New Device Record
+                </Link>
+              </div>
+            </section>
+          </aside>
+
+          <div className="record-module record-module--form repair-order-form-module">
+            <div className="device-form-module-header repair-order-form-module-header">
+              <div>
+                <h2>{isEditMode ? "Ticket Data" : "Service Queue Entry"}</h2>
+                <p>Register hardware target, status, dates, notes, and cost fields.</p>
+              </div>
+              <span>{isEditMode ? "MODE: UPDATE" : "MODE: INTAKE"}</span>
             </div>
 
-            <div className="actions record-form-action-buttons">
-              <Link className="button-link" to={cancelTo}>
-                Abort Ticket
-              </Link>
-              <button
-                className="record-action--primary"
-                type="submit"
-                disabled={isSaving}
-              >
-                {isSaving
-                  ? "Saving..."
-                  : isEditMode
-                    ? "Save Ticket"
-                    : "Initiate Repair"}
-              </button>
+            <div className="device-form-section">
+              <span>01</span>
+              <fieldset className="device-form-section__fields">
+                <legend>Diagnostic Data</legend>
+
+                <label className="record-form-field">
+                  Initial Issue Report
+                  <textarea
+                    name="issueNotes"
+                    value={repairOrder.issueNotes}
+                    onChange={handleChange}
+                    placeholder="Enter repair intake notes..."
+                    required
+                  />
+                </label>
+              </fieldset>
+            </div>
+
+            <div className="device-form-section">
+              <span>02</span>
+              <fieldset className="device-form-section__fields">
+                <legend>Timeline</legend>
+
+                <div className="customer-record-form-fields customer-record-form-fields--two">
+                  <label className="record-form-field">
+                    Received Date
+                    <input
+                      type="date"
+                      name="receivedAt"
+                      value={repairOrder.receivedAt}
+                      onChange={handleChange}
+                      required
+                    />
+                  </label>
+
+                  <label className="record-form-field">
+                    Completed Date
+                    <input
+                      type="date"
+                      name="completion"
+                      value={repairOrder.completion ?? ""}
+                      onChange={handleChange}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div className="device-form-section">
+              <span>03</span>
+              <fieldset className="device-form-section__fields">
+                <legend>State &amp; Cost</legend>
+
+                <div className="customer-record-form-fields customer-record-form-fields--three">
+                  <label className="record-form-field">
+                    Ticket Status
+                    <select
+                      name="status"
+                      value={repairOrder.status}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value={OrderStatus.RECEIVED}>RECEIVED</option>
+                      <option value={OrderStatus.IN_REPAIR}>IN_REPAIR</option>
+                      <option value={OrderStatus.WAITING_FOR_PARTS}>WAITING_FOR_PARTS</option>
+                      <option value={OrderStatus.CANCELLED}>CANCELLED</option>
+                      <option value={OrderStatus.COMPLETED}>COMPLETED</option>
+                    </select>
+                  </label>
+
+                  <label className="record-form-field">
+                    Cost Estimate
+                    <input
+                      type="number"
+                      name="costEstimation"
+                      value={repairOrder.costEstimation}
+                      min="0"
+                      step="0.01"
+                      onChange={handleChange}
+                      required
+                    />
+                  </label>
+
+                  <label className="record-form-field">
+                    Final Cost
+                    <input
+                      type="number"
+                      name="finalCost"
+                      value={repairOrder.finalCost ?? ""}
+                      min="0"
+                      step="0.01"
+                      onChange={handleChange}
+                      placeholder="Optional"
+                    />
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div className="record-form-actions">
+              <div className="record-form-ready">
+                <span />
+                {repairOrder.customerId > 0 && repairOrder.deviceId > 0
+                  ? "Ready for service queue"
+                  : "Target selection required"}
+              </div>
+
+              <div className="actions record-form-action-buttons">
+                <Link className="button-link" to={cancelTo}>
+                  Cancel
+                </Link>
+                <button
+                  className="record-action--primary"
+                  type="submit"
+                  disabled={isSaving}
+                >
+                  {isSaving
+                    ? "Saving..."
+                    : isEditMode
+                      ? "Save Ticket"
+                      : "Initiate Repair"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -501,38 +605,35 @@ export function RepairOrderFormPage() {
     </section>
   );
 
+  function selectCustomer(customerId: number) {
+    setRepairOrder((currentRepairOrder) => {
+      const currentlySelectedDevice = devices.find(
+        (device) => device.id === currentRepairOrder.deviceId,
+      );
+
+      return {
+        ...currentRepairOrder,
+        customerId,
+        deviceId: currentlySelectedDevice?.customerId === customerId
+          ? currentRepairOrder.deviceId
+          : -1,
+      };
+    });
+    setDeviceSearch("");
+  }
+
+  function selectDevice(device: Device) {
+    setRepairOrder((currentRepairOrder) => ({
+      ...currentRepairOrder,
+      customerId: device.customerId,
+      deviceId: device.id,
+    }));
+  }
+
   function handleChange(
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) {
     const { name, value } = event.target;
-
-    if (name === "customerId") {
-      const customerId = Number(value);
-      const currentlySelectedDevice = devices.find(
-        (device) => device.id === repairOrder.deviceId,
-      );
-
-      setRepairOrder({
-        ...repairOrder,
-        customerId,
-        deviceId: currentlySelectedDevice?.customerId === customerId
-          ? repairOrder.deviceId
-          : -1,
-      });
-      return;
-    }
-
-    if (name === "deviceId") {
-      const deviceId = Number(value);
-      const chosenDevice = devices.find((device) => device.id === deviceId);
-
-      setRepairOrder({
-        ...repairOrder,
-        deviceId,
-        customerId: chosenDevice?.customerId ?? repairOrder.customerId,
-      });
-      return;
-    }
 
     if (name === "costEstimation" || name === "finalCost") {
       setRepairOrder({

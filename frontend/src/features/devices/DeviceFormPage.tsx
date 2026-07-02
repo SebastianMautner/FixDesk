@@ -56,6 +56,12 @@ function formatCustomerCode(customerId: number) {
   return `#CUST-${customerId.toString().padStart(4, "0")}`;
 }
 
+function formatDeviceCode(deviceId: string | undefined) {
+  if (!deviceId) return "#DEV-NEW";
+
+  return `#DEV-${deviceId.padStart(4, "0")}`;
+}
+
 function customerMatchesSearch(customer: Customer, searchTerm: string) {
   const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 
@@ -73,8 +79,8 @@ function customerMatchesSearch(customer: Customer, searchTerm: string) {
 
 /**
  * Shows the device form page for creating or editing registered device records.
- * The customer link is selected through a scrollable customer archive list, which
- * also respects preselected customer IDs passed from customer detail pages.
+ * The customer link is selected through a searchable customer archive list,
+ * which also respects preselected customer IDs passed from customer detail pages.
  */
 export function DeviceFormPage() {
   const { id } = useParams();
@@ -196,10 +202,9 @@ export function DeviceFormPage() {
             {isEditMode ? "Registry Access Level 3" : "Mode: Initial Archive"}
           </p>
           <h1>{isEditMode ? "Hardware Record Update" : "Hardware Archive Entry"}</h1>
-          <div className="customer-record-id-tag">
-            <span aria-hidden="true">▣</span>
-            <span>{isEditMode ? `#DEV-${id}` : "#DEV-NEW"}</span>
-          </div>
+          <p className="record-form-page-id">
+            {formatDeviceCode(id)}
+          </p>
         </div>
       </header>
 
@@ -210,7 +215,6 @@ export function DeviceFormPage() {
           <aside className="record-module device-customer-link-module">
             <div className="record-module__header">
               <h2>Ownership Link</h2>
-              <span aria-hidden="true">⌁</span>
             </div>
 
             <label className="device-customer-search">
@@ -373,7 +377,7 @@ export function DeviceFormPage() {
 
               <div className="actions record-form-action-buttons">
                 <Link className="button-link" to={cancelTo}>
-                  Abort Archive
+                  Cancel
                 </Link>
                 <button
                   className="record-action--primary"

@@ -90,12 +90,6 @@ export function CustomerFormPage() {
             {isEditMode ? `#CUST-${id}` : "NEW SUBJECT"}
           </div>
         </div>
-
-        <div className="record-detail-actions">
-          <Link className="record-action" to={isEditMode ? `/customers/${id}` : "/customers"}>
-            Abort Entry
-          </Link>
-        </div>
       </header>
 
       <form className="customer-record-form" onSubmit={handleSubmit}>
