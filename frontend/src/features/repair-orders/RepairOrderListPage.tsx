@@ -43,12 +43,86 @@ const repairOrderColumns = [
   },
 ];
 
+function normalizeSearchQuery(searchQuery: string) {
+  return searchQuery.trim().toLowerCase();
+}
+
+function getExactIdSearch(searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const match = /^(?:#|id:?|order:?|repair-order:?|repairorder:?)\s*(\d+)$/.exec(normalizedQuery);
+
+  if (match) {
+    return Number(match[1]);
+  }
+
+  if (/^\d+$/.test(normalizedQuery)) {
+    return Number(normalizedQuery);
+  }
+
+  return null;
+}
+
+function getExactCustomerIdSearch(searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const match = /^(?:customer|customerid|customer-id):?\s*(\d+)$/.exec(normalizedQuery);
+
+  return match ? Number(match[1]) : null;
+}
+
+function getExactDeviceIdSearch(searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const match = /^(?:device|deviceid|device-id):?\s*(\d+)$/.exec(normalizedQuery);
+
+  return match ? Number(match[1]) : null;
+}
+
 function matchesStatusFilter(repairOrder: RepairOrder, statusFilter: string) {
   return statusFilter === "" || repairOrder.status === statusFilter;
 }
 
+function getRepairOrderSearchText(repairOrder: RepairOrder) {
+  return [
+    repairOrder.status,
+    repairOrder.issueNotes,
+    repairOrder.receivedAt,
+    repairOrder.completedAt,
+    repairOrder.completion,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function matchesSearch(repairOrder: RepairOrder, searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+
+  if (normalizedQuery === "") {
+    return true;
+  }
+
+  const exactId = getExactIdSearch(normalizedQuery);
+
+  if (exactId !== null) {
+    return repairOrder.id === exactId;
+  }
+
+  const exactCustomerId = getExactCustomerIdSearch(normalizedQuery);
+
+  if (exactCustomerId !== null) {
+    return repairOrder.customerId === exactCustomerId;
+  }
+
+  const exactDeviceId = getExactDeviceIdSearch(normalizedQuery);
+
+  if (exactDeviceId !== null) {
+    return repairOrder.deviceId === exactDeviceId;
+  }
+
+  return getRepairOrderSearchText(repairOrder).includes(normalizedQuery);
+}
+
 /**
- * Shows the repair order overview page with backend-loaded data, search, and status filter.
+ * Shows the repair order overview page with backend-loaded data, client-side search, and status filter.
  */
 export function RepairOrderListPage() {
   const [repairOrders, setRepairOrders] = useState<RepairOrder[]>([]);
@@ -57,6 +131,12 @@ export function RepairOrderListPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nextOrdersUrl, setNextOrdersUrl] = useState<string | null>(null);
+
+  const filteredRepairOrders = repairOrders.filter(
+    (repairOrder) =>
+      matchesSearch(repairOrder, searchQuery) &&
+      matchesStatusFilter(repairOrder, statusFilter),
+  );
 
   const loadRepairOrders = useCallback(async (endpoint = "/orders?size=20", append = false) => {
     try {
@@ -82,21 +162,11 @@ export function RepairOrderListPage() {
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
-      const trimmedQuery = searchQuery.trim();
-      const endpoint = trimmedQuery
-        ? `/orders?size=20&query=${encodeURIComponent(trimmedQuery)}`
-        : "/orders?size=20";
-
-      // Loading backend data on page entry and search changes intentionally updates local page state.
-      void loadRepairOrders(endpoint);
-    }, 250);
+      void loadRepairOrders();
+    }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [loadRepairOrders, searchQuery]);
-
-  const filteredRepairOrders = repairOrders.filter((repairOrder) =>
-    matchesStatusFilter(repairOrder, statusFilter),
-  );
+  }, [loadRepairOrders]);
 
   return (
     <section>
@@ -112,7 +182,7 @@ export function RepairOrderListPage() {
       <div className="toolbar">
         <SearchInput
           label="Search repair orders"
-          placeholder="Search repair orders..."
+          placeholder="Search orders, id:2, customer:3, device:4..."
           value={searchQuery}
           onChange={setSearchQuery}
         />
@@ -167,7 +237,7 @@ export function RepairOrderListPage() {
       {!isLoading && !error && filteredRepairOrders.length === 0 ? (
         <EmptyState
           title="No repair orders found"
-          description="Adjust your search or status filter, or create a new repair order."
+          description="Adjust your search or status filter, or create a new repair order. Use id:2, customer:3, or device:4 for exact ID searches."
         />
       ) : null}
     </section>
