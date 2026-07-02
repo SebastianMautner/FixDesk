@@ -1,27 +1,57 @@
 import { API_BASE_URL } from "./config";
 import type { ApiError, ApiResponse } from "./types";
 
+function buildApiUrl(endpoint: string) {
+    const baseUrl = new URL(API_BASE_URL);
+    const isAbsoluteEndpoint = /^https?:\/\//i.test(endpoint);
+    const url = isAbsoluteEndpoint
+        ? new URL(endpoint)
+        : new URL(
+            `${baseUrl.pathname.replace(/\/$/, "")}/${endpoint.replace(/^\//, "")}`,
+            baseUrl.origin,
+        );
+
+    if (url.origin !== baseUrl.origin) {
+        throw {
+            status: 0,
+            message: "Blocked cross-origin API request",
+        } satisfies ApiError;
+    }
+
+    return url.toString();
+}
+
+function readErrorMessage(errorBody: unknown, fallback: string) {
+    if (
+        typeof errorBody === "object" &&
+        errorBody !== null &&
+        "message" in errorBody &&
+        typeof errorBody.message === "string"
+    ) {
+        return errorBody.message;
+    }
+
+    return fallback;
+}
+
 async function request<T>(
     endpoint: string,
     options: RequestInit = {},
 ): Promise<ApiResponse<T>> {
-
     let response: Response;
+    const url = buildApiUrl(endpoint);
+    const headers = new Headers(options.headers);
 
-    const url = 
-        `${API_BASE_URL.replace(/\/$/, "")}/${endpoint.replace(/^\//, "")}`;
+    if (options.body !== undefined && !headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+    }
 
-    const headers = {
-        "Content-Type": "application/json",
-        ...(options.headers ?? {}),
-    };
     try {
         response = await fetch(url, {
             ...options,
             headers,
         });
-    }
-    catch (error){
+    } catch {
         throw {
             status: 0,
             message: "Network error",
@@ -31,28 +61,25 @@ async function request<T>(
     const etag = response.headers.get("ETag");
 
     if (!response.ok) {
-        let message = response.statusText;
+        let message = response.statusText || "Server error";
 
         try {
             const contentType = response.headers.get("content-type");
 
             if (contentType?.includes("application/json")) {
-                const errorBody = await response.json();
-                message = errorBody.message ?? message;
-            } 
-            else {
-                message = await response.text();
+                message = readErrorMessage(await response.json(), message);
+            } else {
+                const text = await response.text();
+                message = text || message;
             }
-        }
-        catch {
-            //ignore parsing errors
+        } catch {
+            // Keep the fallback message if the error response cannot be parsed.
         }
 
         throw {
-                status: 0,
-                message: "Server error",
-            } satisfies ApiError;
-
+            status: response.status,
+            message,
+        } satisfies ApiError;
     }
 
     if (response.status === 204) {
@@ -82,7 +109,7 @@ async function request<T>(
     return {
         data,
         etag,
-        headers: response.headers
+        headers: response.headers,
     };
 }
 
@@ -95,23 +122,19 @@ function get<T>(url: string) {
 function post<T>(url: string, body?: unknown) {
     return request<T>(url, {
         method: "POST",
-        body: JSON.stringify(body)});
-}
-
-function put<T>(
-    url: string,
-    body?: unknown,
-    etag?: string) {
-    return request<T>(url, {
-        method: "PUT",
-        body: JSON.stringify(body),
-        headers: etag
-            ? { "If-Match": etag }
-            : undefined,
+        body: body === undefined ? undefined : JSON.stringify(body),
     });
 }
 
-function del<T>(url: string) { //delete is already a different thing in JS/TS, so im naming it this instead
+function put<T>(url: string, body?: unknown, etag?: string) {
+    return request<T>(url, {
+        method: "PUT",
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: etag ? { "If-Match": etag } : undefined,
+    });
+}
+
+function del<T>(url: string) {
     return request<T>(url, {
         method: "DELETE",
     });

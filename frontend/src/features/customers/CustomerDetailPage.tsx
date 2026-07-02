@@ -1,23 +1,78 @@
-import { Link, useParams } from "react-router-dom";
-import { customerDummy1, customerDummy2 } from "./CustomerData";
-import { deleteCustomer } from "./CustomerApi";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
-const customers = [
-  customerDummy1,
-  customerDummy2
-];
+import { EmptyState } from "../../shared/components/EmptyState";
+import { ErrorState } from "../../shared/components/ErrorState";
+import { LoadingState } from "../../shared/components/LoadingState";
+import type { Customer } from "../../shared/types/Customer";
+import { deleteCustomer, getCustomer } from "./CustomerApi";
 
+/**
+ * Shows one backend-loaded customer and allows editing or deleting it.
+ */
 export function CustomerDetailPage() {
   const { id } = useParams();
-  const customer = customers.find((entry) => entry.id === Number(id));
   const navigate = useNavigate();
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadCustomer = useCallback(async () => {
+    const customerId = Number(id);
+
+    if (!id || Number.isNaN(customerId)) {
+      setError("The customer ID in the URL is invalid.");
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const response = await getCustomer(customerId);
+      setCustomer(response.data);
+    } catch {
+      setCustomer(null);
+      setError("The backend request failed. Check whether the customer exists and the API is running.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    // Loading backend data on page entry intentionally updates local page state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadCustomer();
+  }, [loadCustomer]);
+
+  if (isLoading) {
+    return (
+      <section>
+        <LoadingState
+          title="Loading customer"
+          description="Fetching the selected customer from the backend."
+        />
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section>
+        <ErrorState title="Customer could not be loaded" description={error} />
+        <Link to="/customers">Back to Customers</Link>
+      </section>
+    );
+  }
 
   if (!customer) {
     return (
       <section>
-        <h1>Customer not found</h1>
-        <p>No customer with ID {id} exists in the scaffold data.</p>
+        <EmptyState
+          title="Customer not found"
+          description={`No customer with ID ${id} exists in the backend.`}
+        />
         <Link to="/customers">Back to Customers</Link>
       </section>
     );
@@ -46,11 +101,8 @@ export function CustomerDetailPage() {
           <span className="record-card__tag">Customer</span>
 
           <div className="actions">
-            <button
-                type="button"
-                onClick={handleDelete}
-            >
-                Delete Customer
+            <button className="button-link" type="button" onClick={handleDelete}>
+              Delete Customer
             </button>
             <Link className="button-link" to={`/customers/${customer.id}/edit`}>
               Edit Customer
@@ -66,19 +118,18 @@ export function CustomerDetailPage() {
     if (!customer) return;
 
     const confirmed = window.confirm(
-        `Delete customer ${customer.name} ${customer.surname}?`
+      `Delete customer ${customer.name} ${customer.surname}?`,
     );
 
     if (!confirmed) {
-        return;
+      return;
     }
 
     try {
-        await deleteCustomer(customer.id);
-        navigate("/customers");
-    } catch (err) {
-        console.error(err);
+      await deleteCustomer(customer.id);
+      navigate("/customers");
+    } catch {
+      setError("The customer could not be deleted. Please try again.");
     }
   }
 }
-

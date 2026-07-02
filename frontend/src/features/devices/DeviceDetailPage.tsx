@@ -1,22 +1,77 @@
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { deviceDummy1, deviceDummy2 } from "./DeviceData";
-import { deleteDevice } from "./DeviceApi";
+import { EmptyState } from "../../shared/components/EmptyState";
+import { ErrorState } from "../../shared/components/ErrorState";
+import { LoadingState } from "../../shared/components/LoadingState";
+import type { Device } from "../../shared/types";
+import { deleteDevice, getDevice } from "./DeviceApi";
 
-const devices = [
-  deviceDummy1,
-  deviceDummy2,
-];
-
+/**
+ * Shows one backend-loaded device and allows editing or deleting it.
+ */
 export function DeviceDetailPage() {
   const { id } = useParams();
-  const device = devices.find((entry) => entry.id === Number(id));
   const navigate = useNavigate();
+  const [device, setDevice] = useState<Device | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDevice = useCallback(async () => {
+    const deviceId = Number(id);
+
+    if (!id || Number.isNaN(deviceId)) {
+      setError("The device ID in the URL is invalid.");
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const response = await getDevice(deviceId);
+      setDevice(response.data);
+    } catch {
+      setDevice(null);
+      setError("The backend request failed. Check whether the device exists and the API is running.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    // Loading backend data on page entry intentionally updates local page state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDevice();
+  }, [loadDevice]);
+
+  if (isLoading) {
+    return (
+      <section>
+        <LoadingState
+          title="Loading device"
+          description="Fetching the selected device from the backend."
+        />
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section>
+        <ErrorState title="Device could not be loaded" description={error} />
+        <Link to="/devices">Back to Devices</Link>
+      </section>
+    );
+  }
 
   if (!device) {
     return (
       <section>
-        <h1>Device not found</h1>
-        <p>No device with ID {id} exists in the scaffold data.</p>
+        <EmptyState
+          title="Device not found"
+          description={`No device with ID ${id} exists in the backend.`}
+        />
         <Link to="/devices">Back to Devices</Link>
       </section>
     );
@@ -51,11 +106,8 @@ export function DeviceDetailPage() {
           <span className="record-card__tag">Device</span>
 
           <div className="actions">
-            <button
-                type="button"
-                onClick={handleDelete}
-            >
-                Delete Device
+            <button type="button" onClick={handleDelete}>
+              Delete Device
             </button>
             <Link className="button-link" to={`/devices/${device.id}/edit`}>
               Edit Device
@@ -67,22 +119,23 @@ export function DeviceDetailPage() {
     </section>
   );
 
+
   async function handleDelete() {
-      if (!device) return;
-  
-      const confirmed = window.confirm(
-          `Delete customer ${device.serialNumber}?`
-      );
-  
-      if (!confirmed) {
-          return;
-      }
-  
-      try {
-          await deleteDevice(device.id);
-          navigate("/customers");
-      } catch (err) {
-          console.error(err);
-      }
+    if (!device) return;
+
+    const confirmed = window.confirm(
+      `Delete device ${device.serialNumber}?`,
+    );
+
+    if (!confirmed) {
+      return;
     }
+
+    try {
+      await deleteDevice(device.id);
+      navigate("/devices");
+    } catch {
+      setError("The device could not be deleted. Please try again.");
+    }
+  }
 }
