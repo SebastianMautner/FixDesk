@@ -15,7 +15,10 @@ export function CustomerDetailPage() {
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadCustomer = useCallback(async () => {
     const customerId = Number(id);
@@ -29,6 +32,7 @@ export function CustomerDetailPage() {
     try {
       setIsLoading(true);
       setError(null);
+      setActionError(null);
 
       const response = await getCustomer(customerId);
       setCustomer(response.data);
@@ -101,8 +105,16 @@ export function CustomerDetailPage() {
           <span className="record-card__tag">Customer</span>
 
           <div className="actions">
-            <button className="button-link" type="button" onClick={handleDelete}>
-              Delete Customer
+            <button
+              className="button-link button-link--danger"
+              type="button"
+              onClick={() => {
+                setActionError(null);
+                setIsDeleteDialogOpen(true);
+              }}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting..." : "Delete Customer"}
             </button>
             <Link className="button-link" to={`/customers/${customer.id}/edit`}>
               Edit Customer
@@ -111,25 +123,76 @@ export function CustomerDetailPage() {
           </div>
         </div>
       </div>
+
+      {isDeleteDialogOpen ? (
+        <div
+          className="confirm-dialog__backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!isDeleting) setIsDeleteDialogOpen(false);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-customer-title"
+            aria-describedby="delete-customer-description"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="confirm-dialog__eyebrow">Confirm delete</p>
+
+            <h2 id="delete-customer-title">
+              Delete {customer.name} {customer.surname}?
+            </h2>
+
+            <p id="delete-customer-description">
+              This removes the customer from the backend. The action cannot be undone.
+            </p>
+
+            {actionError ? (
+              <p className="confirm-dialog__error" role="alert">
+                {actionError}
+              </p>
+            ) : null}
+
+            <div className="confirm-dialog__actions">
+              <button
+                className="button-link"
+                type="button"
+                onClick={() => setIsDeleteDialogOpen(false)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="button-link button-link--danger"
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 
   async function handleDelete() {
-    if (!customer) return;
-
-    const confirmed = window.confirm(
-      `Delete customer ${customer.name} ${customer.surname}?`,
-    );
-
-    if (!confirmed) {
-      return;
-    }
+    if (!customer || isDeleting) return;
 
     try {
+      setIsDeleting(true);
+      setActionError(null);
       await deleteCustomer(customer.id);
       navigate("/customers");
     } catch {
-      setError("The customer could not be deleted. Please try again.");
+      setActionError("The customer could not be deleted. Please try again.");
+    } finally {
+      setIsDeleting(false);
     }
   }
 }
