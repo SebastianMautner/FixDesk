@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { StatusBadge } from "../../shared/components/StatusBadge";
 import type { RepairOrder } from "../../shared/types";
-import { getOrder } from "./RepairOrderApi";
+import { deleteOrder, getOrder } from "./RepairOrderApi";
 
 function formatOptionalValue(value: number | string | undefined) {
   return value === undefined || value === "" ? "-" : value;
@@ -17,13 +17,17 @@ function getCompletedAt(repairOrder: RepairOrder) {
 }
 
 /**
- * Shows one backend-loaded repair order.
+ * Shows one backend-loaded repair order and allows editing or deleting it.
  */
 export function RepairOrderDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [repairOrder, setRepairOrder] = useState<RepairOrder | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadRepairOrder = useCallback(async () => {
     const repairOrderId = Number(id);
@@ -37,6 +41,7 @@ export function RepairOrderDetailPage() {
     try {
       setIsLoading(true);
       setError(null);
+      setActionError(null);
 
       const response = await getOrder(repairOrderId);
       setRepairOrder(response.data);
@@ -131,6 +136,17 @@ export function RepairOrderDetailPage() {
           <span className="record-card__tag">Repair Order</span>
 
           <div className="actions">
+            <button
+              className="button-link button-link--danger"
+              type="button"
+              onClick={() => {
+                setActionError(null);
+                setIsDeleteDialogOpen(true);
+              }}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting..." : "Delete Repair Order"}
+            </button>
             <Link
               className="button-link"
               to={`/repair-orders/${repairOrder.id}/edit`}
@@ -141,6 +157,76 @@ export function RepairOrderDetailPage() {
           </div>
         </div>
       </div>
+
+      {isDeleteDialogOpen ? (
+        <div
+          className="confirm-dialog__backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!isDeleting) setIsDeleteDialogOpen(false);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-repair-order-title"
+            aria-describedby="delete-repair-order-description"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="confirm-dialog__eyebrow">Confirm delete</p>
+
+            <h2 id="delete-repair-order-title">
+              Delete repair order #{repairOrder.id}?
+            </h2>
+
+            <p id="delete-repair-order-description">
+              This removes the repair order from the backend. The action cannot be undone.
+            </p>
+
+            {actionError ? (
+              <p className="confirm-dialog__error" role="alert">
+                {actionError}
+              </p>
+            ) : null}
+
+            <div className="confirm-dialog__actions">
+              <button
+                className="button-link"
+                type="button"
+                onClick={() => setIsDeleteDialogOpen(false)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="button-link button-link--danger"
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
+
+  async function handleDelete() {
+    if (!repairOrder || isDeleting) return;
+
+    try {
+      setIsDeleting(true);
+      setActionError(null);
+      await deleteOrder(repairOrder.id);
+      navigate("/repair-orders");
+    } catch {
+      setActionError("The repair order could not be deleted. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 }

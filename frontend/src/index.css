@@ -1171,3 +1171,77 @@ dd {
   color: var(--color-text-muted);
   font-weight: 700;
 }
+
+/* Delete confirmation dialog */
+
+.button-link--danger {
+  border-color: #6f1d1d;
+  background-color: #f3d3d3;
+  color: #3c1010;
+  box-shadow: 4px 4px 0 #6f1d1d;
+}
+
+.button-link--danger:hover {
+  background-color: #e89a9a;
+  color: #210707;
+}
+
+.button-link--danger:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.confirm-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background-color: rgba(16, 19, 20, 0.72);
+}
+
+.confirm-dialog {
+  width: min(100%, 520px);
+  margin: 0;
+  padding: 1.5rem;
+  background-color: var(--color-surface-light);
+  color: var(--color-text);
+  border: 2px solid var(--color-header);
+  box-shadow: 8px 8px 0 var(--color-accent);
+}
+
+.confirm-dialog__eyebrow {
+  margin: 0 0 0.45rem;
+  color: var(--color-accent);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--color-accent);
+  text-transform: uppercase;
+}
+
+.confirm-dialog p {
+  font-weight: 600;
+}
+
+.confirm-dialog__error {
+  padding: 0.75rem;
+  border: 2px solid #6f1d1d;
+  background-color: #f3d3d3;
+  color: #3c1010;
+  font-weight: 800;
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+}
