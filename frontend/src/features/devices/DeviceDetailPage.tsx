@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
@@ -14,7 +15,10 @@ export function DeviceDetailPage() {
   const navigate = useNavigate();
   const [device, setDevice] = useState<Device | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadDevice = useCallback(async () => {
     const deviceId = Number(id);
@@ -28,6 +32,7 @@ export function DeviceDetailPage() {
     try {
       setIsLoading(true);
       setError(null);
+      setActionError(null);
 
       const response = await getDevice(deviceId);
       setDevice(response.data);
@@ -106,8 +111,16 @@ export function DeviceDetailPage() {
           <span className="record-card__tag">Device</span>
 
           <div className="actions">
-            <button type="button" onClick={handleDelete}>
-              Delete Device
+            <button
+              className="button-link button-link--danger"
+              type="button"
+              onClick={() => {
+                setActionError(null);
+                setIsDeleteDialogOpen(true);
+              }}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting..." : "Delete Device"}
             </button>
             <Link className="button-link" to={`/devices/${device.id}/edit`}>
               Edit Device
@@ -116,26 +129,76 @@ export function DeviceDetailPage() {
           </div>
         </div>
       </div>
+
+      {isDeleteDialogOpen ? (
+        <div
+          className="confirm-dialog__backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!isDeleting) setIsDeleteDialogOpen(false);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-device-title"
+            aria-describedby="delete-device-description"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="confirm-dialog__eyebrow">Confirm delete</p>
+
+            <h2 id="delete-device-title">
+              Delete {device.brand} {device.model}?
+            </h2>
+
+            <p id="delete-device-description">
+              This removes device {device.serialNumber} from the backend. The action cannot be undone.
+            </p>
+
+            {actionError ? (
+              <p className="confirm-dialog__error" role="alert">
+                {actionError}
+              </p>
+            ) : null}
+
+            <div className="confirm-dialog__actions">
+              <button
+                className="button-link"
+                type="button"
+                onClick={() => setIsDeleteDialogOpen(false)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="button-link button-link--danger"
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 
-
   async function handleDelete() {
-    if (!device) return;
-
-    const confirmed = window.confirm(
-      `Delete device ${device.serialNumber}?`,
-    );
-
-    if (!confirmed) {
-      return;
-    }
+    if (!device || isDeleting) return;
 
     try {
+      setIsDeleting(true);
+      setActionError(null);
       await deleteDevice(device.id);
       navigate("/devices");
     } catch {
-      setError("The device could not be deleted. Please try again.");
+      setActionError("The device could not be deleted. Please try again.");
+    } finally {
+      setIsDeleting(false);
     }
   }
 }
