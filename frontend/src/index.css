@@ -478,6 +478,9 @@ button,
   color: var(--color-text);
   padding: 0.5rem 0.8rem;
   text-decoration: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.2;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 4px 4px 0 var(--color-header);
@@ -1162,4 +1165,9 @@ dd {
   .not-found-content .actions {
     justify-content: center;
   }
+}
+.empty-inline {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-weight: 700;
 }

@@ -5,6 +5,7 @@ export type RepairOrder = {
   issueNotes: string;
   receivedAt: string;
   completedAt?: string;
+  completion?: string;
   costEstimation: number;
   finalCost?: number;
   status: OrderStatus;

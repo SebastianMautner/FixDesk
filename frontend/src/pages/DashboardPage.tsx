@@ -1,11 +1,22 @@
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { getCustomers } from "../features/customers/CustomerApi";
+import { getDevices } from "../features/devices/DeviceApi";
+import { getOrders } from "../features/repair-orders/RepairOrderApi";
+import { ErrorState } from "../shared/components/ErrorState";
 import { LoadingState } from "../shared/components/LoadingState";
 import { StatusBadge } from "../shared/components/StatusBadge";
-import { OrderStatus } from "../shared/types";
+import { OrderStatus, type Customer, type Device, type RepairOrder } from "../shared/types";
 
 type IconProps = {
   className?: string;
+};
+
+type DashboardData = {
+  customers: Customer[];
+  devices: Device[];
+  repairOrders: RepairOrder[];
 };
 
 function UsersIcon({ className }: IconProps) {
@@ -50,19 +61,76 @@ function ClipboardIcon({ className }: IconProps) {
   );
 }
 
+function isOpenOrder(repairOrder: RepairOrder) {
+  return repairOrder.status !== OrderStatus.COMPLETED
+    && repairOrder.status !== OrderStatus.CANCELLED;
+}
+
 /**
- * Shows the FixDesk dashboard with navigation cards, static stats, and recent repair order preview.
+ * Shows the FixDesk dashboard with backend-loaded overview numbers and recent repair orders.
  */
 export function DashboardPage() {
-  const isLoadingDashboard = false;
+  const [dashboardData, setDashboardData] = useState<DashboardData>({
+    customers: [],
+    devices: [],
+    repairOrders: [],
+  });
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      setIsLoadingDashboard(true);
+      setError(null);
+
+      const [customersResponse, devicesResponse, repairOrdersResponse] = await Promise.all([
+        getCustomers("/customers?size=100"),
+        getDevices("/devices?size=100"),
+        getOrders("/orders?size=100"),
+      ]);
+
+      setDashboardData({
+        customers: customersResponse.data,
+        devices: devicesResponse.data,
+        repairOrders: repairOrdersResponse.data,
+      });
+    } catch {
+      setError("The dashboard data could not be loaded. Check whether the backend API is running.");
+    } finally {
+      setIsLoadingDashboard(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Loading backend data on page entry intentionally updates local dashboard state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const recentRepairOrders = dashboardData.repairOrders.slice(0, 5);
+  const openOrderCount = dashboardData.repairOrders.filter(isOpenOrder).length;
+  const completedOrderCount = dashboardData.repairOrders.filter(
+    (repairOrder) => repairOrder.status === OrderStatus.COMPLETED,
+  ).length;
 
   if (isLoadingDashboard) {
     return (
       <section className="dashboard">
         <LoadingState
           title="Loading dashboard"
-          description="Preparing repair shop overview data."
+          description="Fetching repair shop overview data from the backend."
         />
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section className="dashboard">
+        <ErrorState title="Dashboard could not be loaded" description={error} />
+        <button type="button" onClick={loadDashboard}>
+          Try again
+        </button>
       </section>
     );
   }
@@ -81,7 +149,7 @@ export function DashboardPage() {
 
         <div className="dashboard-status">
           <span className="status-dot" />
-          Scaffold online
+          Backend connected
         </div>
       </div>
 
@@ -122,22 +190,22 @@ export function DashboardPage() {
 
       <div className="dashboard-stats">
         <article>
-          <span className="stat-value">2</span>
+          <span className="stat-value">{dashboardData.customers.length}</span>
           <span className="stat-label">Customers</span>
         </article>
 
         <article>
-          <span className="stat-value">2</span>
+          <span className="stat-value">{dashboardData.devices.length}</span>
           <span className="stat-label">Devices</span>
         </article>
 
         <article>
-          <span className="stat-value">2</span>
+          <span className="stat-value">{openOrderCount}</span>
           <span className="stat-label">Open Orders</span>
         </article>
 
         <article>
-          <span className="stat-value">0</span>
+          <span className="stat-value">{completedOrderCount}</span>
           <span className="stat-label">Completed</span>
         </article>
       </div>
@@ -146,7 +214,7 @@ export function DashboardPage() {
         <div className="page-header">
           <div>
             <h2>Recent Repair Orders</h2>
-            <p>Static scaffold preview, backend integration follows later.</p>
+            <p>Latest repair orders loaded from the backend.</p>
           </div>
 
           <Link className="button-link" to="/repair-orders">
@@ -154,43 +222,37 @@ export function DashboardPage() {
           </Link>
         </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Customer</th>
-              <th>Device</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
+        {recentRepairOrders.length > 0 ? (
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Customer ID</th>
+                <th>Device ID</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
 
-          <tbody>
-            <tr>
-              <td>5</td>
-              <td>Anna Smith</td>
-              <td>iPhone 13</td>
-              <td>
-                <StatusBadge status={OrderStatus.IN_REPAIR} />
-              </td>
-              <td>
-                <Link to="/repair-orders/5">View</Link>
-              </td>
-            </tr>
-
-            <tr>
-              <td>6</td>
-              <td>Max Meyer</td>
-              <td>Dell XPS 13</td>
-              <td>
-                <StatusBadge status={OrderStatus.WAITING_FOR_PARTS} />
-              </td>
-              <td>
-                <Link to="/repair-orders/6">View</Link>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+            <tbody>
+              {recentRepairOrders.map((repairOrder) => (
+                <tr key={repairOrder.id}>
+                  <td>{repairOrder.id}</td>
+                  <td>{repairOrder.customerId}</td>
+                  <td>{repairOrder.deviceId}</td>
+                  <td>
+                    <StatusBadge status={repairOrder.status} />
+                  </td>
+                  <td>
+                    <Link to={`/repair-orders/${repairOrder.id}`}>View</Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="empty-inline">No repair orders found yet.</p>
+        )}
       </div>
     </section>
   );
