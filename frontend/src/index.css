@@ -353,12 +353,14 @@ a:hover {
 
 .pagination-controls {
   display: grid;
-  grid-template-columns: auto auto auto minmax(13rem, 18rem) auto;
-  grid-template-areas: "first previous label jump next";
+  grid-template-columns: auto auto minmax(12rem, auto) auto auto;
+  grid-template-areas:
+    "first previous pages next last"
+    "label label jump jump jump";
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   margin-left: auto;
-  padding: 0.55rem;
+  padding: 0.6rem;
   border: 2px solid var(--color-header);
   background-color: #d7dddd;
   box-shadow: 4px 4px 0 var(--color-header);
@@ -374,6 +376,10 @@ a:hover {
 
 .pagination-controls > button:nth-of-type(3) {
   grid-area: next;
+}
+
+.pagination-controls > button:nth-of-type(4) {
+  grid-area: last;
 }
 
 .pagination-controls__button {
@@ -395,12 +401,46 @@ a:hover {
   box-shadow: 3px 3px 0 var(--color-header);
 }
 
+.pagination-controls__pages {
+  grid-area: pages;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pagination-controls__page-button {
+  min-width: 2.45rem;
+  min-height: 2.45rem;
+  padding: 0.35rem 0.55rem;
+  text-align: center;
+}
+
+.pagination-controls__page-button[aria-current="page"] {
+  background-color: var(--color-accent);
+  color: var(--color-surface-light);
+  box-shadow: 3px 3px 0 var(--color-header-dark);
+  opacity: 1;
+}
+
+.pagination-controls__ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 2.45rem;
+  font-weight: 900;
+  color: var(--color-header-dark);
+}
+
 .pagination-controls__label {
   grid-area: label;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 5.25rem;
+  min-width: 7.25rem;
   min-height: 2.45rem;
   padding: 0.45rem 0.7rem;
   border: 2px solid var(--color-header);
@@ -413,8 +453,9 @@ a:hover {
 .pagination-controls__jump {
   grid-area: jump;
   display: grid;
-  grid-template-columns: auto minmax(3.5rem, 1fr) auto;
+  grid-template-columns: auto minmax(3.5rem, 5rem) auto;
   align-items: center;
+  justify-self: end;
   gap: 0.45rem;
   min-width: 0;
   margin: 0;
@@ -449,7 +490,7 @@ a:hover {
   opacity: 0.6;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .toolbar {
     align-items: stretch;
   }
@@ -459,8 +500,9 @@ a:hover {
     margin-left: 0;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-areas:
-      "first previous label next"
-      "jump jump jump jump";
+      "first previous next last"
+      "pages pages pages pages"
+      "label label jump jump";
   }
 
   .pagination-controls__button,
@@ -469,17 +511,19 @@ a:hover {
   }
 
   .pagination-controls__jump {
+    justify-self: stretch;
     grid-template-columns: minmax(5.5rem, auto) minmax(4rem, 1fr) auto;
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .pagination-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "label label"
-      "first next"
-      "previous previous"
+      "pages pages"
+      "first last"
+      "previous next"
       "jump jump";
   }
 

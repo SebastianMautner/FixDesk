@@ -1,12 +1,12 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { parseLinks } from "../../shared/api/httpClient";
 import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { PageHeader } from "../../shared/components/PageHeader";
+import { PaginationControls } from "../../shared/components/PaginationControls";
 import { SearchInput } from "../../shared/components/SearchInput";
 import type { Device } from "../../shared/types/Device";
 import { getDevices } from "./DeviceApi";
@@ -44,163 +44,86 @@ const deviceColumns = [
   },
 ];
 
-function buildDevicesEndpoint(page: number) {
+function buildDevicesEndpoint(page: number, searchQuery: string) {
   const offset = page * PAGE_SIZE;
+  const params = new URLSearchParams({
+    page: String(page),
+    offset: String(offset),
+    size: String(PAGE_SIZE),
+  });
+  const trimmedQuery = searchQuery.trim();
 
-  return `/devices?page=${page}&offset=${offset}&size=${PAGE_SIZE}`;
-}
-
-function getPageFromEndpoint(endpoint: string, fallbackPage: number) {
-  try {
-    const url = new URL(endpoint, window.location.origin);
-    const pageParam = url.searchParams.get("page");
-
-    if (pageParam !== null) {
-      const page = Number(pageParam);
-
-      if (Number.isFinite(page) && page >= 0) {
-        return page;
-      }
-    }
-
-    const offset = Number(url.searchParams.get("offset"));
-    const size = Number(url.searchParams.get("size") ?? PAGE_SIZE);
-
-    if (Number.isFinite(offset) && offset >= 0 && Number.isFinite(size) && size > 0) {
-      return Math.floor(offset / size);
-    }
-
-    return fallbackPage;
-  } catch {
-    return fallbackPage;
-  }
-}
-
-function normalizeSearchQuery(searchQuery: string) {
-  return searchQuery.trim().toLowerCase();
-}
-
-function getExactIdSearch(searchQuery: string) {
-  const normalizedQuery = normalizeSearchQuery(searchQuery);
-  const match = /^(?:#|id:?)\s*(\d+)$/.exec(normalizedQuery);
-
-  if (match) {
-    return Number(match[1]);
+  if (trimmedQuery !== "") {
+    params.set("query", trimmedQuery);
   }
 
-  if (/^\d+$/.test(normalizedQuery)) {
-    return Number(normalizedQuery);
-  }
-
-  return null;
+  return `/devices?${params.toString()}`;
 }
 
-function getExactCustomerIdSearch(searchQuery: string) {
-  const normalizedQuery = normalizeSearchQuery(searchQuery);
-  const match = /^(?:customer|customerid|customer-id):?\s*(\d+)$/.exec(normalizedQuery);
+function getHeaderNumber(headers: Headers, name: string) {
+  const value = Number(headers.get(name));
 
-  return match ? Number(match[1]) : null;
+  return Number.isFinite(value) ? value : null;
 }
 
-function getDeviceSearchText(device: Device) {
-  return [
-    device.serialNumber,
-    device.type,
-    device.brand,
-    device.model,
-    device.notes,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
+function getTotalPages(headers: Headers) {
+  const totalPages = getHeaderNumber(headers, "X-Total-Pages");
+
+  if (totalPages !== null) {
+    return Math.max(1, totalPages);
+  }
+
+  const totalCount = getHeaderNumber(headers, "X-Total-Count");
+
+  if (totalCount !== null) {
+    return Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  }
+
+  return 1;
 }
 
-function matchesSearch(device: Device, searchQuery: string) {
-  const normalizedQuery = normalizeSearchQuery(searchQuery);
+function getCurrentPage(headers: Headers, fallbackPage: number) {
+  const currentPage = getHeaderNumber(headers, "X-Current-Page");
 
-  if (normalizedQuery === "") {
-    return true;
+  if (currentPage !== null && currentPage >= 0) {
+    return currentPage;
   }
 
-  const exactId = getExactIdSearch(normalizedQuery);
-
-  if (exactId !== null) {
-    return device.id === exactId;
-  }
-
-  const exactCustomerId = getExactCustomerIdSearch(normalizedQuery);
-
-  if (exactCustomerId !== null) {
-    return device.customerId === exactCustomerId;
-  }
-
-  return getDeviceSearchText(device).includes(normalizedQuery);
+  return fallbackPage;
 }
 
 /**
- * Shows the device overview page with backend pagination and client-side search
- * over the currently displayed device page.
+ * Shows the device overview page with backend-backed search and pagination.
  */
 export function DeviceListPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(0);
-  const [pageInput, setPageInput] = useState("1");
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [nextDevicesUrl, setNextDevicesUrl] = useState<string | null>(null);
-  const [previousDevicesUrl, setPreviousDevicesUrl] = useState<string | null>(null);
 
-  const filteredDevices = devices.filter((device) =>
-    matchesSearch(device, searchQuery),
-  );
-
-  const loadDevices = useCallback(async (pageOrEndpoint: number | string = 0) => {
-    const fallbackPage = typeof pageOrEndpoint === "number" ? pageOrEndpoint : 0;
-    const endpoint = typeof pageOrEndpoint === "number"
-      ? buildDevicesEndpoint(pageOrEndpoint)
-      : pageOrEndpoint;
-    const requestedPage = getPageFromEndpoint(endpoint, fallbackPage);
-
+  const loadDevices = useCallback(async (page = 0) => {
     try {
       setError(null);
       setIsLoading(true);
 
-      const response = await getDevices(endpoint);
-      const links = parseLinks(response.headers.get("Link"));
+      const response = await getDevices(buildDevicesEndpoint(page, searchQuery));
 
       setDevices(response.data);
-      setCurrentPage(requestedPage);
-      setPageInput(String(requestedPage + 1));
-      setNextDevicesUrl(links.next ?? null);
-      setPreviousDevicesUrl(
-        links.prev ?? links.previous ?? (requestedPage > 0 ? buildDevicesEndpoint(requestedPage - 1) : null),
-      );
+      setCurrentPage(getCurrentPage(response.headers, page));
+      setTotalPages(getTotalPages(response.headers));
     } catch {
       setError("The backend request failed. Check whether the API is running and reachable.");
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-
-  function handlePageJump(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const requestedPage = Number(pageInput);
-
-    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
-      setPageInput(String(currentPage + 1));
-      return;
-    }
-
-    void loadDevices(requestedPage - 1);
-  }
+  }, [searchQuery]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadDevices(0);
-    }, 0);
+    }, 250);
 
     return () => window.clearTimeout(timeoutId);
   }, [loadDevices]);
@@ -209,7 +132,7 @@ export function DeviceListPage() {
     <section>
       <PageHeader
         title="Devices"
-        description="Overview of customer devices registered for repair."
+        description="Registered customer devices and repair candidates."
         action={{
           label: "Add Device",
           to: "/devices/new",
@@ -219,66 +142,25 @@ export function DeviceListPage() {
       <div className="toolbar">
         <SearchInput
           label="Search devices"
-          placeholder="Search current page, id:4, customer:3..."
+          placeholder="Search all devices, id:4, customer:3..."
           value={searchQuery}
           onChange={setSearchQuery}
         />
 
-        <div className="pagination-controls" aria-label="Device pagination">
-          <button
-            className="button-link pagination-controls__button"
-            type="button"
-            onClick={() => loadDevices(0)}
-            disabled={currentPage === 0 || isLoading}
-          >
-            First
-          </button>
-
-          <button
-            className="button-link pagination-controls__button"
-            type="button"
-            onClick={() => previousDevicesUrl && loadDevices(previousDevicesUrl)}
-            disabled={!previousDevicesUrl || isLoading}
-          >
-            Previous
-          </button>
-
-          <span className="pagination-controls__label">Page {currentPage + 1}</span>
-
-          <form className="pagination-controls__jump" onSubmit={handlePageJump}>
-            <label htmlFor="devices-page-jump">Go to page</label>
-            <input
-              id="devices-page-jump"
-              min="1"
-              type="number"
-              value={pageInput}
-              onChange={(event) => setPageInput(event.target.value)}
-              disabled={isLoading}
-            />
-            <button
-              className="button-link pagination-controls__button pagination-controls__button--compact"
-              type="submit"
-              disabled={isLoading}
-            >
-              Go
-            </button>
-          </form>
-
-          <button
-            className="button-link pagination-controls__button"
-            type="button"
-            onClick={() => nextDevicesUrl && loadDevices(nextDevicesUrl)}
-            disabled={!nextDevicesUrl || isLoading}
-          >
-            Next
-          </button>
-        </div>
+        <PaginationControls
+          ariaLabel="Device pagination"
+          currentPage={currentPage}
+          totalPages={totalPages}
+          isLoading={isLoading}
+          inputId="devices-page-jump"
+          onPageChange={(page) => loadDevices(page)}
+        />
       </div>
 
       {isLoading && (
         <LoadingState
           title="Loading devices"
-          description="Fetching registered devices from the backend."
+          description="Fetching devices from the backend."
         />
       )}
 
@@ -286,18 +168,18 @@ export function DeviceListPage() {
         <ErrorState title="Devices could not be loaded" description={error} />
       )}
 
-      {!isLoading && !error && filteredDevices.length > 0 && (
+      {!isLoading && !error && devices.length > 0 && (
         <DataTable
           columns={deviceColumns}
-          rows={filteredDevices}
+          rows={devices}
           getRowKey={(device) => device.id}
         />
       )}
 
-      {!isLoading && !error && filteredDevices.length === 0 && (
+      {!isLoading && !error && devices.length === 0 && (
         <EmptyState
           title="No devices found"
-          description="Adjust your search, switch pages, or create a new device record. Use id:4 or customer:3 for exact ID searches."
+          description="Adjust your search or create a new device record. Use id:4 or customer:3 for exact ID searches."
         />
       )}
     </section>
