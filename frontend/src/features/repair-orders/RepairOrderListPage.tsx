@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { parseLinks } from "../../shared/api/httpClient";
@@ -11,6 +11,8 @@ import { SearchInput } from "../../shared/components/SearchInput";
 import { StatusBadge } from "../../shared/components/StatusBadge";
 import { OrderStatus, type RepairOrder } from "../../shared/types";
 import { getOrders } from "./RepairOrderApi";
+
+const PAGE_SIZE = 20;
 
 const repairOrderColumns = [
   {
@@ -42,6 +44,38 @@ const repairOrderColumns = [
     ),
   },
 ];
+
+function buildOrdersEndpoint(page: number) {
+  const offset = page * PAGE_SIZE;
+
+  return `/orders?page=${page}&offset=${offset}&size=${PAGE_SIZE}`;
+}
+
+function getPageFromEndpoint(endpoint: string, fallbackPage: number) {
+  try {
+    const url = new URL(endpoint, window.location.origin);
+    const pageParam = url.searchParams.get("page");
+
+    if (pageParam !== null) {
+      const page = Number(pageParam);
+
+      if (Number.isFinite(page) && page >= 0) {
+        return page;
+      }
+    }
+
+    const offset = Number(url.searchParams.get("offset"));
+    const size = Number(url.searchParams.get("size") ?? PAGE_SIZE);
+
+    if (Number.isFinite(offset) && offset >= 0 && Number.isFinite(size) && size > 0) {
+      return Math.floor(offset / size);
+    }
+
+    return fallbackPage;
+  } catch {
+    return fallbackPage;
+  }
+}
 
 function normalizeSearchQuery(searchQuery: string) {
   return searchQuery.trim().toLowerCase();
@@ -122,15 +156,19 @@ function matchesSearch(repairOrder: RepairOrder, searchQuery: string) {
 }
 
 /**
- * Shows the repair order overview page with backend-loaded data, client-side search, and status filter.
+ * Shows the repair order overview page with backend pagination, client-side search,
+ * and status filtering over the currently displayed order page.
  */
 export function RepairOrderListPage() {
   const [repairOrders, setRepairOrders] = useState<RepairOrder[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [pageInput, setPageInput] = useState("1");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nextOrdersUrl, setNextOrdersUrl] = useState<string | null>(null);
+  const [previousOrdersUrl, setPreviousOrdersUrl] = useState<string | null>(null);
 
   const filteredRepairOrders = repairOrders.filter(
     (repairOrder) =>
@@ -138,21 +176,27 @@ export function RepairOrderListPage() {
       matchesStatusFilter(repairOrder, statusFilter),
   );
 
-  const loadRepairOrders = useCallback(async (endpoint = "/orders?size=20", append = false) => {
+  const loadRepairOrders = useCallback(async (pageOrEndpoint: number | string = 0) => {
+    const fallbackPage = typeof pageOrEndpoint === "number" ? pageOrEndpoint : 0;
+    const endpoint = typeof pageOrEndpoint === "number"
+      ? buildOrdersEndpoint(pageOrEndpoint)
+      : pageOrEndpoint;
+    const requestedPage = getPageFromEndpoint(endpoint, fallbackPage);
+
     try {
       setError(null);
-
-      if (!append) {
-        setIsLoading(true);
-      }
+      setIsLoading(true);
 
       const response = await getOrders(endpoint);
       const links = parseLinks(response.headers.get("Link"));
 
-      setRepairOrders((currentRepairOrders) =>
-        append ? [...currentRepairOrders, ...response.data] : response.data,
-      );
+      setRepairOrders(response.data);
+      setCurrentPage(requestedPage);
+      setPageInput(String(requestedPage + 1));
       setNextOrdersUrl(links.next ?? null);
+      setPreviousOrdersUrl(
+        links.prev ?? links.previous ?? (requestedPage > 0 ? buildOrdersEndpoint(requestedPage - 1) : null),
+      );
     } catch {
       setError("The backend request failed. Check whether the API is running and reachable.");
     } finally {
@@ -160,12 +204,26 @@ export function RepairOrderListPage() {
     }
   }, []);
 
+
+  function handlePageJump(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const requestedPage = Number(pageInput);
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
+      setPageInput(String(currentPage + 1));
+      return;
+    }
+
+    void loadRepairOrders(requestedPage - 1);
+  }
+
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void loadRepairOrders();
+    const timeoutId = window.setTimeout(() => {
+      void loadRepairOrders(0);
     }, 0);
 
-    return () => window.clearTimeout(timeout);
+    return () => window.clearTimeout(timeoutId);
   }, [loadRepairOrders]);
 
   return (
@@ -182,7 +240,7 @@ export function RepairOrderListPage() {
       <div className="toolbar">
         <SearchInput
           label="Search repair orders"
-          placeholder="Search orders, id:2, customer:3, device:4..."
+          placeholder="Search current page, id:2, customer:3, device:4..."
           value={searchQuery}
           onChange={setSearchQuery}
         />
@@ -201,6 +259,56 @@ export function RepairOrderListPage() {
           <option value={OrderStatus.CANCELLED}>CANCELLED</option>
           <option value={OrderStatus.COMPLETED}>COMPLETED</option>
         </select>
+
+        <div className="pagination-controls" aria-label="Repair order pagination">
+          <button
+            className="button-link pagination-controls__button"
+            type="button"
+            onClick={() => loadRepairOrders(0)}
+            disabled={currentPage === 0 || isLoading}
+          >
+            First
+          </button>
+
+          <button
+            className="button-link pagination-controls__button"
+            type="button"
+            onClick={() => previousOrdersUrl && loadRepairOrders(previousOrdersUrl)}
+            disabled={!previousOrdersUrl || isLoading}
+          >
+            Previous
+          </button>
+
+          <span className="pagination-controls__label">Page {currentPage + 1}</span>
+
+          <form className="pagination-controls__jump" onSubmit={handlePageJump}>
+            <label htmlFor="repair-orders-page-jump">Go to page</label>
+            <input
+              id="repair-orders-page-jump"
+              min="1"
+              type="number"
+              value={pageInput}
+              onChange={(event) => setPageInput(event.target.value)}
+              disabled={isLoading}
+            />
+            <button
+              className="button-link pagination-controls__button pagination-controls__button--compact"
+              type="submit"
+              disabled={isLoading}
+            >
+              Go
+            </button>
+          </form>
+
+          <button
+            className="button-link pagination-controls__button"
+            type="button"
+            onClick={() => nextOrdersUrl && loadRepairOrders(nextOrdersUrl)}
+            disabled={!nextOrdersUrl || isLoading}
+          >
+            Next
+          </button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -215,29 +323,17 @@ export function RepairOrderListPage() {
       ) : null}
 
       {!isLoading && !error && filteredRepairOrders.length > 0 ? (
-        <>
-          <DataTable
-            columns={repairOrderColumns}
-            rows={filteredRepairOrders}
-            getRowKey={(repairOrder) => repairOrder.id}
-          />
-
-          {nextOrdersUrl ? (
-            <button
-              className="button-link load-more-button"
-              type="button"
-              onClick={() => loadRepairOrders(nextOrdersUrl, true)}
-            >
-              Load more repair orders
-            </button>
-          ) : null}
-        </>
+        <DataTable
+          columns={repairOrderColumns}
+          rows={filteredRepairOrders}
+          getRowKey={(repairOrder) => repairOrder.id}
+        />
       ) : null}
 
       {!isLoading && !error && filteredRepairOrders.length === 0 ? (
         <EmptyState
           title="No repair orders found"
-          description="Adjust your search or status filter, or create a new repair order. Use id:2, customer:3, or device:4 for exact ID searches."
+          description="Adjust your search or status filter, switch pages, or create a new repair order. Use id:2, customer:3, or device:4 for exact ID searches."
         />
       ) : null}
     </section>
