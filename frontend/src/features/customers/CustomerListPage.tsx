@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { parseLinks } from "../../shared/api/httpClient";
@@ -10,6 +10,8 @@ import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
 import type { Customer } from "../../shared/types/Customer";
 import { getCustomers } from "./CustomerApi";
+
+const PAGE_SIZE = 20;
 
 const customerColumns = [
   {
@@ -39,6 +41,38 @@ const customerColumns = [
     ),
   },
 ];
+
+function buildCustomersEndpoint(page: number) {
+  const offset = page * PAGE_SIZE;
+
+  return `/customers?page=${page}&offset=${offset}&size=${PAGE_SIZE}`;
+}
+
+function getPageFromEndpoint(endpoint: string, fallbackPage: number) {
+  try {
+    const url = new URL(endpoint, window.location.origin);
+    const pageParam = url.searchParams.get("page");
+
+    if (pageParam !== null) {
+      const page = Number(pageParam);
+
+      if (Number.isFinite(page) && page >= 0) {
+        return page;
+      }
+    }
+
+    const offset = Number(url.searchParams.get("offset"));
+    const size = Number(url.searchParams.get("size") ?? PAGE_SIZE);
+
+    if (Number.isFinite(offset) && offset >= 0 && Number.isFinite(size) && size > 0) {
+      return Math.floor(offset / size);
+    }
+
+    return fallbackPage;
+  } catch {
+    return fallbackPage;
+  }
+}
 
 function normalizeSearchQuery(searchQuery: string) {
   return searchQuery.trim().toLowerCase();
@@ -83,34 +117,44 @@ function matchesSearch(customer: Customer, searchQuery: string) {
 }
 
 /**
- * Shows the customer overview page with backend-loaded customer data and client-side search.
+ * Shows the customer overview page with backend pagination and client-side search
+ * over the currently displayed customer page.
  */
 export function CustomerListPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [pageInput, setPageInput] = useState("1");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nextCustomersUrl, setNextCustomersUrl] = useState<string | null>(null);
+  const [previousCustomersUrl, setPreviousCustomersUrl] = useState<string | null>(null);
 
   const filteredCustomers = customers.filter((customer) =>
     matchesSearch(customer, searchQuery),
   );
 
-  const loadCustomers = useCallback(async (endpoint = "/customers?size=20", append = false) => {
+  const loadCustomers = useCallback(async (pageOrEndpoint: number | string = 0) => {
+    const fallbackPage = typeof pageOrEndpoint === "number" ? pageOrEndpoint : 0;
+    const endpoint = typeof pageOrEndpoint === "number"
+      ? buildCustomersEndpoint(pageOrEndpoint)
+      : pageOrEndpoint;
+    const requestedPage = getPageFromEndpoint(endpoint, fallbackPage);
+
     try {
       setError(null);
-
-      if (!append) {
-        setIsLoading(true);
-      }
+      setIsLoading(true);
 
       const response = await getCustomers(endpoint);
       const links = parseLinks(response.headers.get("Link"));
 
-      setCustomers((currentCustomers) =>
-        append ? [...currentCustomers, ...response.data] : response.data,
-      );
+      setCustomers(response.data);
+      setCurrentPage(requestedPage);
+      setPageInput(String(requestedPage + 1));
       setNextCustomersUrl(links.next ?? null);
+      setPreviousCustomersUrl(
+        links.prev ?? links.previous ?? (requestedPage > 0 ? buildCustomersEndpoint(requestedPage - 1) : null),
+      );
     } catch {
       setError("The backend request failed. Check whether the API is running and reachable.");
     } finally {
@@ -118,12 +162,26 @@ export function CustomerListPage() {
     }
   }, []);
 
+
+  function handlePageJump(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const requestedPage = Number(pageInput);
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
+      setPageInput(String(currentPage + 1));
+      return;
+    }
+
+    void loadCustomers(requestedPage - 1);
+  }
+
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void loadCustomers();
+    const timeoutId = window.setTimeout(() => {
+      void loadCustomers(0);
     }, 0);
 
-    return () => window.clearTimeout(timeout);
+    return () => window.clearTimeout(timeoutId);
   }, [loadCustomers]);
 
   return (
@@ -140,16 +198,60 @@ export function CustomerListPage() {
       <div className="toolbar">
         <SearchInput
           label="Search customers"
-          placeholder="Search customers or id:3..."
+          placeholder="Search current page or id:3..."
           value={searchQuery}
           onChange={setSearchQuery}
         />
 
-        {nextCustomersUrl && (
-          <button type="button" onClick={loadMoreCustomers}>
-            Load more customers
+        <div className="pagination-controls" aria-label="Customer pagination">
+          <button
+            className="button-link pagination-controls__button"
+            type="button"
+            onClick={() => loadCustomers(0)}
+            disabled={currentPage === 0 || isLoading}
+          >
+            First
           </button>
-        )}
+
+          <button
+            className="button-link pagination-controls__button"
+            type="button"
+            onClick={() => previousCustomersUrl && loadCustomers(previousCustomersUrl)}
+            disabled={!previousCustomersUrl || isLoading}
+          >
+            Previous
+          </button>
+
+          <span className="pagination-controls__label">Page {currentPage + 1}</span>
+
+          <form className="pagination-controls__jump" onSubmit={handlePageJump}>
+            <label htmlFor="customers-page-jump">Go to page</label>
+            <input
+              id="customers-page-jump"
+              min="1"
+              type="number"
+              value={pageInput}
+              onChange={(event) => setPageInput(event.target.value)}
+              disabled={isLoading}
+            />
+            <button
+              className="button-link pagination-controls__button pagination-controls__button--compact"
+              type="submit"
+              disabled={isLoading}
+            >
+              Go
+            </button>
+          </form>
+
+          <button
+            className="button-link pagination-controls__button"
+            type="button"
+            onClick={() => nextCustomersUrl && loadCustomers(nextCustomersUrl)}
+            disabled={!nextCustomersUrl || isLoading}
+          >
+            Next
+          </button>
+        </div>
       </div>
 
       {isLoading && (
@@ -174,15 +276,9 @@ export function CustomerListPage() {
       {!isLoading && !error && filteredCustomers.length === 0 && (
         <EmptyState
           title="No customers found"
-          description="Adjust your search or create a new customer record. Use id:3 for an exact customer ID search."
+          description="Adjust your search, switch pages, or create a new customer record. Use id:3 for an exact customer ID search."
         />
       )}
     </section>
   );
-
-  function loadMoreCustomers() {
-    if (!nextCustomersUrl) return;
-
-    loadCustomers(nextCustomersUrl, true);
-  }
 }
