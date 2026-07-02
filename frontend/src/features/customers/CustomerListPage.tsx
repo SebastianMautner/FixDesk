@@ -40,8 +40,50 @@ const customerColumns = [
   },
 ];
 
+function normalizeSearchQuery(searchQuery: string) {
+  return searchQuery.trim().toLowerCase();
+}
+
+function getExactIdSearch(searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const match = /^(?:#|id:?)\s*(\d+)$/.exec(normalizedQuery);
+
+  if (match) {
+    return Number(match[1]);
+  }
+
+  if (/^\d+$/.test(normalizedQuery)) {
+    return Number(normalizedQuery);
+  }
+
+  return null;
+}
+
+function getCustomerSearchText(customer: Customer) {
+  return [customer.surname, customer.name, customer.email, customer.phone]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function matchesSearch(customer: Customer, searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+
+  if (normalizedQuery === "") {
+    return true;
+  }
+
+  const exactId = getExactIdSearch(normalizedQuery);
+
+  if (exactId !== null) {
+    return customer.id === exactId;
+  }
+
+  return getCustomerSearchText(customer).includes(normalizedQuery);
+}
+
 /**
- * Shows the customer overview page with backend-loaded customer data and search support.
+ * Shows the customer overview page with backend-loaded customer data and client-side search.
  */
 export function CustomerListPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -49,6 +91,10 @@ export function CustomerListPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nextCustomersUrl, setNextCustomersUrl] = useState<string | null>(null);
+
+  const filteredCustomers = customers.filter((customer) =>
+    matchesSearch(customer, searchQuery),
+  );
 
   const loadCustomers = useCallback(async (endpoint = "/customers?size=20", append = false) => {
     try {
@@ -74,16 +120,11 @@ export function CustomerListPage() {
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
-      const trimmedQuery = searchQuery.trim();
-      const endpoint = trimmedQuery
-        ? `/customers?size=20&query=${encodeURIComponent(trimmedQuery)}`
-        : "/customers?size=20";
-
-      void loadCustomers(endpoint);
-    }, 250);
+      void loadCustomers();
+    }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [loadCustomers, searchQuery]);
+  }, [loadCustomers]);
 
   return (
     <section>
@@ -99,7 +140,7 @@ export function CustomerListPage() {
       <div className="toolbar">
         <SearchInput
           label="Search customers"
-          placeholder="Search customers..."
+          placeholder="Search customers or id:3..."
           value={searchQuery}
           onChange={setSearchQuery}
         />
@@ -122,18 +163,18 @@ export function CustomerListPage() {
         <ErrorState title="Customers could not be loaded" description={error} />
       )}
 
-      {!isLoading && !error && customers.length > 0 && (
+      {!isLoading && !error && filteredCustomers.length > 0 && (
         <DataTable
           columns={customerColumns}
-          rows={customers}
+          rows={filteredCustomers}
           getRowKey={(customer) => customer.id}
         />
       )}
 
-      {!isLoading && !error && customers.length === 0 && (
+      {!isLoading && !error && filteredCustomers.length === 0 && (
         <EmptyState
           title="No customers found"
-          description="Adjust your search or create a new customer record."
+          description="Adjust your search or create a new customer record. Use id:3 for an exact customer ID search."
         />
       )}
     </section>
