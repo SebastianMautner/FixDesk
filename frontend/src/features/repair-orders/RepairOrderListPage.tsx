@@ -1,49 +1,57 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
-import { PageHeader } from "../../shared/components/PageHeader";
-import { PaginationControls } from "../../shared/components/PaginationControls";
-import { SearchInput } from "../../shared/components/SearchInput";
 import { StatusBadge } from "../../shared/components/StatusBadge";
 import { OrderStatus, type RepairOrder } from "../../shared/types";
 import { getOrders } from "./RepairOrderApi";
 
 const PAGE_SIZE = 20;
+const STATUS_COUNT_PAGE_SIZE = 1000;
 
-const repairOrderColumns = [
+type RepairOrderPagination = {
+  currentPage: number;
+  totalPages: number;
+  totalRecords: number;
+};
+
+type RepairOrderStatusCard = {
+  status: OrderStatus;
+  label: string;
+  className: string;
+};
+
+const repairOrderStatusCards: RepairOrderStatusCard[] = [
   {
-    header: "ID",
-    render: (repairOrder: RepairOrder) => repairOrder.id,
+    status: OrderStatus.RECEIVED,
+    label: "Received",
+    className: "repair-status-card--received",
   },
   {
-    header: "Status",
-    render: (repairOrder: RepairOrder) => <StatusBadge status={repairOrder.status} />,
+    status: OrderStatus.IN_REPAIR,
+    label: "In Repair",
+    className: "repair-status-card--in-repair",
   },
   {
-    header: "Customer ID",
-    render: (repairOrder: RepairOrder) => repairOrder.customerId,
+    status: OrderStatus.WAITING_FOR_PARTS,
+    label: "Waiting Parts",
+    className: "repair-status-card--waiting-for-parts",
   },
   {
-    header: "Device ID",
-    render: (repairOrder: RepairOrder) => repairOrder.deviceId,
+    status: OrderStatus.COMPLETED,
+    label: "Completed",
+    className: "repair-status-card--completed",
   },
   {
-    header: "Received",
-    render: (repairOrder: RepairOrder) => repairOrder.receivedAt,
-  },
-  {
-    header: "Action",
-    render: (repairOrder: RepairOrder) => (
-      <Link to={`/repair-orders/${repairOrder.id}`}>View</Link>
-    ),
+    status: OrderStatus.CANCELLED,
+    label: "Cancelled",
+    className: "repair-status-card--cancelled",
   },
 ];
 
-function buildOrdersEndpoint(page: number, searchQuery: string, statusFilter: string) {
+function buildRepairOrdersEndpoint(page: number, searchQuery: string, statusFilter: string) {
   const offset = page * PAGE_SIZE;
   const params = new URLSearchParams({
     page: String(page),
@@ -63,26 +71,41 @@ function buildOrdersEndpoint(page: number, searchQuery: string, statusFilter: st
   return `/orders?${params.toString()}`;
 }
 
+function buildStatusCountEndpoint(status: OrderStatus) {
+  const params = new URLSearchParams({
+    page: "0",
+    offset: "0",
+    size: String(STATUS_COUNT_PAGE_SIZE),
+    status,
+  });
+
+  return `/orders?${params.toString()}`;
+}
+
 function getHeaderNumber(headers: Headers, name: string) {
   const value = Number(headers.get(name));
 
   return Number.isFinite(value) ? value : null;
 }
 
-function getTotalPages(headers: Headers) {
+function getTotalRecords(headers: Headers, fallbackCount: number) {
+  const totalCount = getHeaderNumber(headers, "X-Total-Count");
+
+  if (totalCount !== null) {
+    return totalCount;
+  }
+
+  return fallbackCount;
+}
+
+function getTotalPages(headers: Headers, totalRecords: number) {
   const totalPages = getHeaderNumber(headers, "X-Total-Pages");
 
   if (totalPages !== null) {
     return Math.max(1, totalPages);
   }
 
-  const totalCount = getHeaderNumber(headers, "X-Total-Count");
-
-  if (totalCount !== null) {
-    return Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  }
-
-  return 1;
+  return Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
 }
 
 function getCurrentPage(headers: Headers, fallbackPage: number) {
@@ -95,35 +118,132 @@ function getCurrentPage(headers: Headers, fallbackPage: number) {
   return fallbackPage;
 }
 
+function clampPage(page: number, totalPages: number) {
+  return Math.min(Math.max(page, 0), Math.max(totalPages - 1, 0));
+}
+
+function formatRepairOrderId(id: number) {
+  return `RO-${String(id).padStart(4, "0")}`;
+}
+
+function formatCustomerId(id: number) {
+  return `CUST-${String(id).padStart(3, "0")}`;
+}
+
+function formatDeviceId(id: number) {
+  return `DEV-${String(id).padStart(3, "0")}`;
+}
+
+function formatReceivedAt(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
+
+function getVisibleRange(pagination: RepairOrderPagination, rowCount: number) {
+  if (rowCount === 0 || pagination.totalRecords === 0) {
+    return "Showing 0 of 0 records";
+  }
+
+  const start = pagination.currentPage * PAGE_SIZE + 1;
+  const end = Math.min(start + rowCount - 1, pagination.totalRecords);
+
+  return `Showing ${start} - ${end} of ${pagination.totalRecords} records`;
+}
+
+function buildVisiblePages(currentPage: number, totalPages: number) {
+  if (totalPages <= 4) {
+    return Array.from({ length: totalPages }, (_, index) => index);
+  }
+
+  const pages = new Set<number>([0, totalPages - 1]);
+
+  for (let page = currentPage - 1; page <= currentPage + 1; page += 1) {
+    if (page >= 0 && page < totalPages) {
+      pages.add(page);
+    }
+  }
+
+  return [...pages].sort((left, right) => left - right);
+}
+
 /**
- * Shows the repair order overview page with backend-backed search, status filtering,
- * and pagination over the filtered backend result set.
+ * Shows the repair order service queue with backend-backed search, status
+ * filtering, status totals, and compact archive pagination.
  */
 export function RepairOrderListPage() {
   const [repairOrders, setRepairOrders] = useState<RepairOrder[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [currentPage, setCurrentPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
+  const [statusCounts, setStatusCounts] = useState<Partial<Record<OrderStatus, number>>>({});
+  const [pageJumpValue, setPageJumpValue] = useState("1");
+  const [pagination, setPagination] = useState<RepairOrderPagination>({
+    currentPage: 0,
+    totalPages: 1,
+    totalRecords: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingStatusCounts, setIsLoadingStatusCounts] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const loadRepairOrderStatusCounts = useCallback(async () => {
+    try {
+      setIsLoadingStatusCounts(true);
+
+      const loadedCounts: Partial<Record<OrderStatus, number>> = {};
+
+      await Promise.all(
+        repairOrderStatusCards.map(async ({ status }) => {
+          const response = await getOrders(buildStatusCountEndpoint(status));
+          loadedCounts[status] = getTotalRecords(response.headers, response.data.length);
+        }),
+      );
+
+      setStatusCounts(loadedCounts);
+    } catch {
+      setStatusCounts({});
+    } finally {
+      setIsLoadingStatusCounts(false);
+    }
+  }, []);
 
   const loadRepairOrders = useCallback(async (page = 0) => {
     try {
       setError(null);
       setIsLoading(true);
 
-      const response = await getOrders(buildOrdersEndpoint(page, searchQuery, statusFilter));
+      const response = await getOrders(buildRepairOrdersEndpoint(page, searchQuery, statusFilter));
+      const totalRecords = getTotalRecords(response.headers, response.data.length);
+      const totalPages = getTotalPages(response.headers, totalRecords);
+      const currentPage = clampPage(getCurrentPage(response.headers, page), totalPages);
 
       setRepairOrders(response.data);
-      setCurrentPage(getCurrentPage(response.headers, page));
-      setTotalPages(getTotalPages(response.headers));
+      setPagination({
+        currentPage,
+        totalPages,
+        totalRecords,
+      });
+      setPageJumpValue(String(currentPage + 1));
     } catch {
       setError("The backend request failed. Check whether the API is running and reachable.");
     } finally {
       setIsLoading(false);
     }
   }, [searchQuery, statusFilter]);
+
+  useEffect(() => {
+    void loadRepairOrderStatusCounts();
+  }, [loadRepairOrderStatusCounts]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -133,75 +253,236 @@ export function RepairOrderListPage() {
     return () => window.clearTimeout(timeoutId);
   }, [loadRepairOrders]);
 
+  const visiblePages = useMemo(
+    () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
+    [pagination.currentPage, pagination.totalPages],
+  );
+  const visibleRange = getVisibleRange(pagination, repairOrders.length);
+  const canGoPrevious = pagination.currentPage > 0 && !isLoading;
+  const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+
+  function handlePageJump() {
+    const requestedPage = Number(pageJumpValue);
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
+      setPageJumpValue(String(pagination.currentPage + 1));
+      return;
+    }
+
+    void loadRepairOrders(clampPage(requestedPage - 1, pagination.totalPages));
+  }
+
+  function handleStatusCardClick(status: OrderStatus) {
+    setStatusFilter((currentStatusFilter) => (
+      currentStatusFilter === status ? "" : status
+    ));
+  }
+
   return (
-    <section>
-      <PageHeader
-        title="Repair Orders"
-        description="Overview of repair jobs and their current status."
-        action={{
-          label: "Add Repair Order",
-          to: "/repair-orders/new",
-        }}
-      />
+    <section className="registry-page registry-page--repair-orders">
+      <header className="registry-header">
+        <div>
+          <p className="registry-header__eyebrow">
+            System Index: {pagination.totalRecords} Service Tickets
+          </p>
+          <h1>Module / Repair Orders</h1>
+        </div>
 
-      <div className="toolbar">
-        <SearchInput
-          label="Search repair orders"
-          placeholder="Search all orders, id:2, customer:3, device:4..."
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
+        <Link className="registry-primary-action" to="/repair-orders/new">
+          <span aria-hidden="true">+</span>
+          New Order
+        </Link>
+      </header>
 
-        <select
-          aria-label="Filter repair orders by status"
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-        >
-          <option value="">All statuses</option>
-          <option value={OrderStatus.RECEIVED}>RECEIVED</option>
-          <option value={OrderStatus.IN_REPAIR}>IN_REPAIR</option>
-          <option value={OrderStatus.WAITING_FOR_PARTS}>
-            WAITING_FOR_PARTS
-          </option>
-          <option value={OrderStatus.CANCELLED}>CANCELLED</option>
-          <option value={OrderStatus.COMPLETED}>COMPLETED</option>
-        </select>
+      <div className="repair-status-summary" aria-label="Repair order status overview">
+        {repairOrderStatusCards.map(({ status, label, className }) => {
+          const count = statusCounts[status];
+          const isActive = statusFilter === status;
 
-        <PaginationControls
-          ariaLabel="Repair order pagination"
-          currentPage={currentPage}
-          totalPages={totalPages}
-          isLoading={isLoading}
-          inputId="repair-orders-page-jump"
-          onPageChange={(page) => loadRepairOrders(page)}
-        />
+          return (
+            <button
+              key={status}
+              className={`repair-status-card ${className}`}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => handleStatusCardClick(status)}
+            >
+              <span className="repair-status-card__value">
+                {isLoadingStatusCounts ? "—" : count ?? 0}
+              </span>
+              <span className="repair-status-card__label">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {isLoading ? (
+      <div className="registry-toolbar">
+        <label className="registry-search" htmlFor="repair-order-registry-search">
+          <span className="registry-search__label">Search repair orders</span>
+          <span className="registry-search__icon" aria-hidden="true">⌕</span>
+          <input
+            id="repair-order-registry-search"
+            type="search"
+            placeholder="QUERY: ID, CUSTOMER, DEVICE, OR NOTES..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+          />
+        </label>
+
+        <label className="registry-status-filter" htmlFor="repair-order-status-filter">
+          <span>Status</span>
+          <select
+            id="repair-order-status-filter"
+            aria-label="Filter repair orders by status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="">All Statuses</option>
+            <option value={OrderStatus.RECEIVED}>Received</option>
+            <option value={OrderStatus.IN_REPAIR}>In Repair</option>
+            <option value={OrderStatus.WAITING_FOR_PARTS}>Waiting For Parts</option>
+            <option value={OrderStatus.COMPLETED}>Completed</option>
+            <option value={OrderStatus.CANCELLED}>Cancelled</option>
+          </select>
+        </label>
+
+        <div className="registry-toolbar__actions">
+          <button className="registry-secondary-action" type="button">
+            <span aria-hidden="true">⇩</span>
+            Export
+          </button>
+        </div>
+      </div>
+
+      {isLoading && (
         <LoadingState
           title="Loading repair orders"
-          description="Fetching repair orders from the backend."
+          description="Fetching service tickets from the backend."
         />
-      ) : null}
+      )}
 
-      {error ? (
+      {!isLoading && error && (
         <ErrorState title="Repair orders could not be loaded" description={error} />
-      ) : null}
+      )}
 
-      {!isLoading && !error && repairOrders.length > 0 ? (
-        <DataTable
-          columns={repairOrderColumns}
-          rows={repairOrders}
-          getRowKey={(repairOrder) => repairOrder.id}
-        />
-      ) : null}
+      {!isLoading && !error && repairOrders.length > 0 && (
+        <div className="registry-table-shell">
+          <div className="registry-table-scroll">
+            <table className="registry-table registry-table--repair-orders">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer ID</th>
+                  <th>Device ID</th>
+                  <th>Status</th>
+                  <th>Received At</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
 
-      {!isLoading && !error && repairOrders.length === 0 ? (
+              <tbody>
+                {repairOrders.map((repairOrder) => (
+                  <tr key={repairOrder.id}>
+                    <td>{formatRepairOrderId(repairOrder.id)}</td>
+                    <td className="registry-table__mono">
+                      {formatCustomerId(repairOrder.customerId)}
+                    </td>
+                    <td className="registry-table__mono">
+                      {formatDeviceId(repairOrder.deviceId)}
+                    </td>
+                    <td>
+                      <StatusBadge status={repairOrder.status} />
+                    </td>
+                    <td className="registry-table__mono">
+                      {formatReceivedAt(repairOrder.receivedAt)}
+                    </td>
+                    <td>
+                      <Link
+                        className="registry-action-link"
+                        to={`/repair-orders/${repairOrder.id}`}
+                      >
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <footer className="registry-pagination">
+            <span>{visibleRange}</span>
+
+            <div className="registry-pagination__controls">
+              <button
+                className="registry-page-button"
+                type="button"
+                disabled={!canGoPrevious}
+                onClick={() => loadRepairOrders(pagination.currentPage - 1)}
+                aria-label="Previous repair order page"
+              >
+                ‹
+              </button>
+
+              {visiblePages.map((page, index) => {
+                const previousPage = visiblePages[index - 1];
+                const shouldShowGap = previousPage !== undefined && page - previousPage > 1;
+
+                return (
+                  <span className="registry-page-button-group" key={page}>
+                    {shouldShowGap && <span className="registry-pagination__ellipsis">...</span>}
+                    <button
+                      className="registry-page-button"
+                      type="button"
+                      disabled={isLoading || page === pagination.currentPage}
+                      aria-current={page === pagination.currentPage ? "page" : undefined}
+                      onClick={() => loadRepairOrders(page)}
+                    >
+                      {page + 1}
+                    </button>
+                  </span>
+                );
+              })}
+
+              <button
+                className="registry-page-button"
+                type="button"
+                disabled={!canGoNext}
+                onClick={() => loadRepairOrders(pagination.currentPage + 1)}
+                aria-label="Next repair order page"
+              >
+                ›
+              </button>
+
+              <form
+                className="registry-page-jump"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handlePageJump();
+                }}
+              >
+                <label htmlFor="repair-orders-page-jump">Go to:</label>
+                <input
+                  id="repair-orders-page-jump"
+                  type="number"
+                  min="1"
+                  max={pagination.totalPages}
+                  value={pageJumpValue}
+                  disabled={isLoading}
+                  onChange={(event) => setPageJumpValue(event.target.value)}
+                />
+              </form>
+            </div>
+          </footer>
+        </div>
+      )}
+
+      {!isLoading && !error && repairOrders.length === 0 && (
         <EmptyState
           title="No repair orders found"
           description="Adjust your search or status filter, or create a new repair order. Use id:2, customer:3, or device:4 for exact ID searches."
         />
-      ) : null}
+      )}
     </section>
   );
 }

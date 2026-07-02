@@ -1,46 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
-import { PageHeader } from "../../shared/components/PageHeader";
-import { PaginationControls } from "../../shared/components/PaginationControls";
-import { SearchInput } from "../../shared/components/SearchInput";
 import type { Customer } from "../../shared/types/Customer";
 import { getCustomers } from "./CustomerApi";
 
 const PAGE_SIZE = 20;
 
-const customerColumns = [
-  {
-    header: "ID",
-    render: (customer: Customer) => customer.id,
-  },
-  {
-    header: "Surname",
-    render: (customer: Customer) => customer.surname,
-  },
-  {
-    header: "Name",
-    render: (customer: Customer) => customer.name,
-  },
-  {
-    header: "Email",
-    render: (customer: Customer) => customer.email,
-  },
-  {
-    header: "Phone",
-    render: (customer: Customer) => customer.phone,
-  },
-  {
-    header: "Action",
-    render: (customer: Customer) => (
-      <Link to={`/customers/${customer.id}`}>View</Link>
-    ),
-  },
-];
+type CustomerPagination = {
+  currentPage: number;
+  totalPages: number;
+  totalRecords: number;
+};
 
 function buildCustomersEndpoint(page: number, searchQuery: string) {
   const offset = page * PAGE_SIZE;
@@ -64,20 +37,24 @@ function getHeaderNumber(headers: Headers, name: string) {
   return Number.isFinite(value) ? value : null;
 }
 
-function getTotalPages(headers: Headers) {
+function getTotalRecords(headers: Headers, fallbackCount: number) {
+  const totalCount = getHeaderNumber(headers, "X-Total-Count");
+
+  if (totalCount !== null) {
+    return totalCount;
+  }
+
+  return fallbackCount;
+}
+
+function getTotalPages(headers: Headers, totalRecords: number) {
   const totalPages = getHeaderNumber(headers, "X-Total-Pages");
 
   if (totalPages !== null) {
     return Math.max(1, totalPages);
   }
 
-  const totalCount = getHeaderNumber(headers, "X-Total-Count");
-
-  if (totalCount !== null) {
-    return Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  }
-
-  return 1;
+  return Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
 }
 
 function getCurrentPage(headers: Headers, fallbackPage: number) {
@@ -90,14 +67,53 @@ function getCurrentPage(headers: Headers, fallbackPage: number) {
   return fallbackPage;
 }
 
+function clampPage(page: number, totalPages: number) {
+  return Math.min(Math.max(page, 0), Math.max(totalPages - 1, 0));
+}
+
+function formatCustomerId(id: number) {
+  return `#${String(id).padStart(4, "0")}`;
+}
+
+function getVisibleRange(pagination: CustomerPagination, rowCount: number) {
+  if (rowCount === 0 || pagination.totalRecords === 0) {
+    return "Showing 0 of 0 records";
+  }
+
+  const start = pagination.currentPage * PAGE_SIZE + 1;
+  const end = Math.min(start + rowCount - 1, pagination.totalRecords);
+
+  return `Showing ${start} - ${end} of ${pagination.totalRecords} records`;
+}
+
+function buildVisiblePages(currentPage: number, totalPages: number) {
+  if (totalPages <= 4) {
+    return Array.from({ length: totalPages }, (_, index) => index);
+  }
+
+  const pages = new Set<number>([0, totalPages - 1]);
+
+  for (let page = currentPage - 1; page <= currentPage + 1; page += 1) {
+    if (page >= 0 && page < totalPages) {
+      pages.add(page);
+    }
+  }
+
+  return [...pages].sort((left, right) => left - right);
+}
+
 /**
- * Shows the customer overview page with backend-backed search and pagination.
+ * Shows the customer registry with backend-backed search and compact pagination.
  */
 export function CustomerListPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
+  const [pageJumpValue, setPageJumpValue] = useState("1");
+  const [pagination, setPagination] = useState<CustomerPagination>({
+    currentPage: 0,
+    totalPages: 1,
+    totalRecords: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,10 +123,17 @@ export function CustomerListPage() {
       setIsLoading(true);
 
       const response = await getCustomers(buildCustomersEndpoint(page, searchQuery));
+      const totalRecords = getTotalRecords(response.headers, response.data.length);
+      const totalPages = getTotalPages(response.headers, totalRecords);
+      const currentPage = clampPage(getCurrentPage(response.headers, page), totalPages);
 
       setCustomers(response.data);
-      setCurrentPage(getCurrentPage(response.headers, page));
-      setTotalPages(getTotalPages(response.headers));
+      setPagination({
+        currentPage,
+        totalPages,
+        totalRecords,
+      });
+      setPageJumpValue(String(currentPage + 1));
     } catch {
       setError("The backend request failed. Check whether the API is running and reachable.");
     } finally {
@@ -126,33 +149,58 @@ export function CustomerListPage() {
     return () => window.clearTimeout(timeoutId);
   }, [loadCustomers]);
 
+  const visiblePages = useMemo(
+    () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
+    [pagination.currentPage, pagination.totalPages],
+  );
+  const visibleRange = getVisibleRange(pagination, customers.length);
+  const canGoPrevious = pagination.currentPage > 0 && !isLoading;
+  const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+
+  function handlePageJump() {
+    const requestedPage = Number(pageJumpValue);
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
+      setPageJumpValue(String(pagination.currentPage + 1));
+      return;
+    }
+
+    void loadCustomers(clampPage(requestedPage - 1, pagination.totalPages));
+  }
+
   return (
-    <section>
-      <PageHeader
-        title="Customers"
-        description="Overview of repair shop customers."
-        action={{
-          label: "Add Customer",
-          to: "/customers/new",
-        }}
-      />
+    <section className="registry-page registry-page--customers">
+      <header className="registry-header">
+        <div>
+          <p className="registry-header__eyebrow">System Index: {pagination.totalRecords} Active Records</p>
+          <h1>Module / Customer Registry</h1>
+        </div>
 
-      <div className="toolbar">
-        <SearchInput
-          label="Search customers"
-          placeholder="Search all customers or id:3..."
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
+        <Link className="registry-primary-action" to="/customers/new">
+          <span aria-hidden="true">+</span>
+          New Customer
+        </Link>
+      </header>
 
-        <PaginationControls
-          ariaLabel="Customer pagination"
-          currentPage={currentPage}
-          totalPages={totalPages}
-          isLoading={isLoading}
-          inputId="customers-page-jump"
-          onPageChange={(page) => loadCustomers(page)}
-        />
+      <div className="registry-toolbar">
+        <label className="registry-search" htmlFor="customer-registry-search">
+          <span className="registry-search__label">Search Database</span>
+          <span className="registry-search__icon" aria-hidden="true">⌕</span>
+          <input
+            id="customer-registry-search"
+            type="search"
+            placeholder="QUERY: ID, SURNAME, EMAIL, OR PHONE..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+          />
+        </label>
+
+        <div className="registry-toolbar__actions">
+          <button className="registry-secondary-action" type="button">
+            <span aria-hidden="true">⇩</span>
+            Export
+          </button>
+        </div>
       </div>
 
       {isLoading && (
@@ -167,11 +215,104 @@ export function CustomerListPage() {
       )}
 
       {!isLoading && !error && customers.length > 0 && (
-        <DataTable
-          columns={customerColumns}
-          rows={customers}
-          getRowKey={(customer) => customer.id}
-        />
+        <div className="registry-table-shell">
+          <div className="registry-table-scroll">
+            <table className="registry-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Surname</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {customers.map((customer) => (
+                  <tr key={customer.id}>
+                    <td>{formatCustomerId(customer.id)}</td>
+                    <td className="registry-table__strong">{customer.surname}</td>
+                    <td>{customer.name}</td>
+                    <td className="registry-table__mono">{customer.email}</td>
+                    <td className="registry-table__mono">{customer.phone}</td>
+                    <td>
+                      <Link className="registry-action-link" to={`/customers/${customer.id}`}>
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <footer className="registry-pagination">
+            <span>{visibleRange}</span>
+
+            <div className="registry-pagination__controls">
+              <button
+                className="registry-page-button"
+                type="button"
+                disabled={!canGoPrevious}
+                onClick={() => loadCustomers(pagination.currentPage - 1)}
+                aria-label="Previous customer page"
+              >
+                ‹
+              </button>
+
+              {visiblePages.map((page, index) => {
+                const previousPage = visiblePages[index - 1];
+                const shouldShowGap = previousPage !== undefined && page - previousPage > 1;
+
+                return (
+                  <span className="registry-page-button-group" key={page}>
+                    {shouldShowGap && <span className="registry-pagination__ellipsis">...</span>}
+                    <button
+                      className="registry-page-button"
+                      type="button"
+                      disabled={isLoading || page === pagination.currentPage}
+                      aria-current={page === pagination.currentPage ? "page" : undefined}
+                      onClick={() => loadCustomers(page)}
+                    >
+                      {page + 1}
+                    </button>
+                  </span>
+                );
+              })}
+
+              <button
+                className="registry-page-button"
+                type="button"
+                disabled={!canGoNext}
+                onClick={() => loadCustomers(pagination.currentPage + 1)}
+                aria-label="Next customer page"
+              >
+                ›
+              </button>
+
+              <form
+                className="registry-page-jump"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handlePageJump();
+                }}
+              >
+                <label htmlFor="customers-page-jump">Go to:</label>
+                <input
+                  id="customers-page-jump"
+                  type="number"
+                  min="1"
+                  max={pagination.totalPages}
+                  value={pageJumpValue}
+                  disabled={isLoading}
+                  onChange={(event) => setPageJumpValue(event.target.value)}
+                />
+              </form>
+            </div>
+          </footer>
+        </div>
       )}
 
       {!isLoading && !error && customers.length === 0 && (
