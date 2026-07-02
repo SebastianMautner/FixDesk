@@ -4,10 +4,13 @@ import { Link } from "react-router-dom";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
+import { downloadTableExport, type ExportFileFormat } from "../../shared/utils/tableExport.ts";
 import type { Customer } from "../../shared/types/Customer";
 import { getCustomers } from "./CustomerApi";
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGES = 100;
 
 type CustomerPagination = {
   currentPage: number;
@@ -15,12 +18,16 @@ type CustomerPagination = {
   totalRecords: number;
 };
 
-function buildCustomersEndpoint(page: number, searchQuery: string) {
-  const offset = page * PAGE_SIZE;
+function buildCustomersEndpoint(
+  page: number,
+  searchQuery: string,
+  pageSize = PAGE_SIZE,
+) {
+  const offset = page * pageSize;
   const params = new URLSearchParams({
     page: String(page),
     offset: String(offset),
-    size: String(PAGE_SIZE),
+    size: String(pageSize),
   });
   const trimmedQuery = searchQuery.trim();
 
@@ -47,14 +54,14 @@ function getTotalRecords(headers: Headers, fallbackCount: number) {
   return fallbackCount;
 }
 
-function getTotalPages(headers: Headers, totalRecords: number) {
+function getTotalPages(headers: Headers, totalRecords: number, pageSize = PAGE_SIZE) {
   const totalPages = getHeaderNumber(headers, "X-Total-Pages");
 
   if (totalPages !== null) {
     return Math.max(1, totalPages);
   }
 
-  return Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+  return Math.max(1, Math.ceil(totalRecords / pageSize));
 }
 
 function getCurrentPage(headers: Headers, fallbackPage: number) {
@@ -115,6 +122,7 @@ export function CustomerListPage() {
     totalRecords: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadCustomers = useCallback(async (page = 0) => {
@@ -157,6 +165,92 @@ export function CustomerListPage() {
   const canGoPrevious = pagination.currentPage > 0 && !isLoading;
   const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
 
+
+  async function loadExportCustomers() {
+    const exportedCustomers: Customer[] = [];
+    const exportedIds = new Set<number>();
+
+    for (let page = 0; page < MAX_EXPORT_PAGES; page += 1) {
+      const response = await getCustomers(
+        buildCustomersEndpoint(page, searchQuery, EXPORT_PAGE_SIZE),
+      );
+      const totalRecords = getHeaderNumber(response.headers, "X-Total-Count");
+      const totalPages = getHeaderNumber(response.headers, "X-Total-Pages");
+      const newRecords = response.data.filter((customer) => (
+        !exportedIds.has(customer.id)
+      ));
+
+      newRecords.forEach((customer) => exportedIds.add(customer.id));
+      exportedCustomers.push(...newRecords);
+
+      if (response.data.length === 0 || newRecords.length === 0) {
+        break;
+      }
+
+      if (totalRecords !== null && exportedCustomers.length >= totalRecords) {
+        break;
+      }
+
+      if (totalPages !== null && page >= totalPages - 1) {
+        break;
+      }
+
+      if (totalRecords === null && totalPages === null && response.data.length < EXPORT_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    return exportedCustomers;
+  }
+
+  async function handleExport(format: ExportFileFormat) {
+    try {
+      setError(null);
+      setIsExporting(true);
+
+      const exportedCustomers = await loadExportCustomers();
+
+      downloadTableExport<Customer>({
+        filenameBase: "fixdesk-customers",
+        format,
+        rootElement: "customers",
+        rowElement: "customer",
+        rows: exportedCustomers,
+        columns: [
+          {
+            header: "ID",
+            xmlTag: "id",
+            value: (customer) => formatCustomerId(customer.id),
+          },
+          {
+            header: "Surname",
+            xmlTag: "surname",
+            value: (customer) => customer.surname,
+          },
+          {
+            header: "Name",
+            xmlTag: "name",
+            value: (customer) => customer.name,
+          },
+          {
+            header: "Email",
+            xmlTag: "email",
+            value: (customer) => customer.email,
+          },
+          {
+            header: "Phone",
+            xmlTag: "phone",
+            value: (customer) => customer.phone,
+          },
+        ],
+      });
+    } catch {
+      setError("The customer export failed. Check whether the backend API is still reachable.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -195,10 +289,29 @@ export function CustomerListPage() {
           />
         </label>
 
-        <div className="registry-toolbar__actions">
-          <button className="registry-secondary-action" type="button">
+        <div className="registry-toolbar__actions registry-export-actions">
+          <button
+            className="registry-secondary-action"
+            type="button"
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("csv");
+            }}
+          >
             <span aria-hidden="true">⇩</span>
-            Export
+            CSV
+          </button>
+
+          <button
+            className="registry-secondary-action"
+            type="button"
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("xml");
+            }}
+          >
+            <span aria-hidden="true">⇩</span>
+            XML
           </button>
         </div>
       </div>

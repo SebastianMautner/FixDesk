@@ -4,10 +4,13 @@ import { Link } from "react-router-dom";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
+import { downloadTableExport, type ExportFileFormat } from "../../shared/utils/tableExport.ts";
 import type { Device } from "../../shared/types/Device";
 import { getDevices } from "./DeviceApi";
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGES = 100;
 
 type DevicePagination = {
   currentPage: number;
@@ -15,12 +18,16 @@ type DevicePagination = {
   totalRecords: number;
 };
 
-function buildDevicesEndpoint(page: number, searchQuery: string) {
-  const offset = page * PAGE_SIZE;
+function buildDevicesEndpoint(
+  page: number,
+  searchQuery: string,
+  pageSize = PAGE_SIZE,
+) {
+  const offset = page * pageSize;
   const params = new URLSearchParams({
     page: String(page),
     offset: String(offset),
-    size: String(PAGE_SIZE),
+    size: String(pageSize),
   });
   const trimmedQuery = searchQuery.trim();
 
@@ -47,14 +54,14 @@ function getTotalRecords(headers: Headers, fallbackCount: number) {
   return fallbackCount;
 }
 
-function getTotalPages(headers: Headers, totalRecords: number) {
+function getTotalPages(headers: Headers, totalRecords: number, pageSize = PAGE_SIZE) {
   const totalPages = getHeaderNumber(headers, "X-Total-Pages");
 
   if (totalPages !== null) {
     return Math.max(1, totalPages);
   }
 
-  return Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+  return Math.max(1, Math.ceil(totalRecords / pageSize));
 }
 
 function getCurrentPage(headers: Headers, fallbackPage: number) {
@@ -119,6 +126,7 @@ export function DeviceListPage() {
     totalRecords: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadDevices = useCallback(async (page = 0) => {
@@ -161,6 +169,97 @@ export function DeviceListPage() {
   const canGoPrevious = pagination.currentPage > 0 && !isLoading;
   const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
 
+
+  async function loadExportDevices() {
+    const exportedDevices: Device[] = [];
+    const exportedIds = new Set<number>();
+
+    for (let page = 0; page < MAX_EXPORT_PAGES; page += 1) {
+      const response = await getDevices(
+        buildDevicesEndpoint(page, searchQuery, EXPORT_PAGE_SIZE),
+      );
+      const totalRecords = getHeaderNumber(response.headers, "X-Total-Count");
+      const totalPages = getHeaderNumber(response.headers, "X-Total-Pages");
+      const newRecords = response.data.filter((device) => (
+        !exportedIds.has(device.id)
+      ));
+
+      newRecords.forEach((device) => exportedIds.add(device.id));
+      exportedDevices.push(...newRecords);
+
+      if (response.data.length === 0 || newRecords.length === 0) {
+        break;
+      }
+
+      if (totalRecords !== null && exportedDevices.length >= totalRecords) {
+        break;
+      }
+
+      if (totalPages !== null && page >= totalPages - 1) {
+        break;
+      }
+
+      if (totalRecords === null && totalPages === null && response.data.length < EXPORT_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    return exportedDevices;
+  }
+
+  async function handleExport(format: ExportFileFormat) {
+    try {
+      setError(null);
+      setIsExporting(true);
+
+      const exportedDevices = await loadExportDevices();
+
+      downloadTableExport<Device>({
+        filenameBase: "fixdesk-devices",
+        format,
+        rootElement: "devices",
+        rowElement: "device",
+        rows: exportedDevices,
+        columns: [
+          {
+            header: "ID",
+            xmlTag: "id",
+            value: (device) => formatDeviceId(device.id),
+          },
+          {
+            header: "Serial Number",
+            xmlTag: "serialNumber",
+            value: (device) => device.serialNumber,
+          },
+          {
+            header: "Type",
+            xmlTag: "type",
+            value: (device) => device.type,
+          },
+          {
+            header: "Brand",
+            xmlTag: "brand",
+            value: (device) => device.brand,
+          },
+          {
+            header: "Model",
+            xmlTag: "model",
+            value: (device) => device.model,
+          },
+          {
+            header: "Customer ID",
+            xmlTag: "customerId",
+            value: (device) => formatCustomerId(device.customerId),
+          },
+        ],
+      });
+    } catch {
+      setError("The device export failed. Check whether the backend API is still reachable.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -201,10 +300,29 @@ export function DeviceListPage() {
           />
         </label>
 
-        <div className="registry-toolbar__actions">
-          <button className="registry-secondary-action" type="button">
+        <div className="registry-toolbar__actions registry-export-actions">
+          <button
+            className="registry-secondary-action"
+            type="button"
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("csv");
+            }}
+          >
             <span aria-hidden="true">⇩</span>
-            Export
+            CSV
+          </button>
+
+          <button
+            className="registry-secondary-action"
+            type="button"
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("xml");
+            }}
+          >
+            <span aria-hidden="true">⇩</span>
+            XML
           </button>
         </div>
       </div>

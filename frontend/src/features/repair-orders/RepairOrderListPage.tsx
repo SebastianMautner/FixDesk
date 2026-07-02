@@ -5,10 +5,16 @@ import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { StatusBadge } from "../../shared/components/StatusBadge";
+import {
+  downloadTableExport,
+  type ExportFileFormat,
+} from "../../shared/utils/tableExport.ts";
 import { OrderStatus, type RepairOrder } from "../../shared/types";
 import { getOrders } from "./RepairOrderApi";
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGES = 100;
 const STATUS_COUNT_PAGE_SIZE = 1000;
 
 type RepairOrderPagination = {
@@ -51,12 +57,17 @@ const repairOrderStatusCards: RepairOrderStatusCard[] = [
   },
 ];
 
-function buildRepairOrdersEndpoint(page: number, searchQuery: string, statusFilter: string) {
-  const offset = page * PAGE_SIZE;
+function buildRepairOrdersEndpoint(
+  page: number,
+  searchQuery: string,
+  statusFilter: string,
+  pageSize = PAGE_SIZE,
+) {
+  const offset = page * pageSize;
   const params = new URLSearchParams({
     page: String(page),
     offset: String(offset),
-    size: String(PAGE_SIZE),
+    size: String(pageSize),
   });
   const trimmedQuery = searchQuery.trim();
 
@@ -98,14 +109,18 @@ function getTotalRecords(headers: Headers, fallbackCount: number) {
   return fallbackCount;
 }
 
-function getTotalPages(headers: Headers, totalRecords: number) {
+function getTotalPages(
+  headers: Headers,
+  totalRecords: number,
+  pageSize = PAGE_SIZE,
+) {
   const totalPages = getHeaderNumber(headers, "X-Total-Pages");
 
   if (totalPages !== null) {
     return Math.max(1, totalPages);
   }
 
-  return Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+  return Math.max(1, Math.ceil(totalRecords / pageSize));
 }
 
 function getCurrentPage(headers: Headers, fallbackPage: number) {
@@ -150,6 +165,14 @@ function formatReceivedAt(value: string) {
   return `${year}-${month}-${day} ${hours}:${minutes}`;
 }
 
+function formatCompletedAt(repairOrder: RepairOrder) {
+  const completedAt = repairOrder.completedAt ?? repairOrder.completion;
+
+  return completedAt === undefined || completedAt === ""
+    ? "—"
+    : formatReceivedAt(completedAt);
+}
+
 function getVisibleRange(pagination: RepairOrderPagination, rowCount: number) {
   if (rowCount === 0 || pagination.totalRecords === 0) {
     return "Showing 0 of 0 records";
@@ -185,7 +208,9 @@ export function RepairOrderListPage() {
   const [repairOrders, setRepairOrders] = useState<RepairOrder[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [statusCounts, setStatusCounts] = useState<Partial<Record<OrderStatus, number>>>({});
+  const [statusCounts, setStatusCounts] = useState<
+    Partial<Record<OrderStatus, number>>
+  >({});
   const [pageJumpValue, setPageJumpValue] = useState("1");
   const [pagination, setPagination] = useState<RepairOrderPagination>({
     currentPage: 0,
@@ -193,6 +218,7 @@ export function RepairOrderListPage() {
     totalRecords: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [isLoadingStatusCounts, setIsLoadingStatusCounts] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -205,7 +231,10 @@ export function RepairOrderListPage() {
       await Promise.all(
         repairOrderStatusCards.map(async ({ status }) => {
           const response = await getOrders(buildStatusCountEndpoint(status));
-          loadedCounts[status] = getTotalRecords(response.headers, response.data.length);
+          loadedCounts[status] = getTotalRecords(
+            response.headers,
+            response.data.length,
+          );
         }),
       );
 
@@ -217,29 +246,42 @@ export function RepairOrderListPage() {
     }
   }, []);
 
-  const loadRepairOrders = useCallback(async (page = 0) => {
-    try {
-      setError(null);
-      setIsLoading(true);
+  const loadRepairOrders = useCallback(
+    async (page = 0) => {
+      try {
+        setError(null);
+        setIsLoading(true);
 
-      const response = await getOrders(buildRepairOrdersEndpoint(page, searchQuery, statusFilter));
-      const totalRecords = getTotalRecords(response.headers, response.data.length);
-      const totalPages = getTotalPages(response.headers, totalRecords);
-      const currentPage = clampPage(getCurrentPage(response.headers, page), totalPages);
+        const response = await getOrders(
+          buildRepairOrdersEndpoint(page, searchQuery, statusFilter),
+        );
+        const totalRecords = getTotalRecords(
+          response.headers,
+          response.data.length,
+        );
+        const totalPages = getTotalPages(response.headers, totalRecords);
+        const currentPage = clampPage(
+          getCurrentPage(response.headers, page),
+          totalPages,
+        );
 
-      setRepairOrders(response.data);
-      setPagination({
-        currentPage,
-        totalPages,
-        totalRecords,
-      });
-      setPageJumpValue(String(currentPage + 1));
-    } catch {
-      setError("The backend request failed. Check whether the API is running and reachable.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [searchQuery, statusFilter]);
+        setRepairOrders(response.data);
+        setPagination({
+          currentPage,
+          totalPages,
+          totalRecords,
+        });
+        setPageJumpValue(String(currentPage + 1));
+      } catch {
+        setError(
+          "The backend request failed. Check whether the API is running and reachable.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [searchQuery, statusFilter],
+  );
 
   useEffect(() => {
     void loadRepairOrderStatusCounts();
@@ -259,7 +301,105 @@ export function RepairOrderListPage() {
   );
   const visibleRange = getVisibleRange(pagination, repairOrders.length);
   const canGoPrevious = pagination.currentPage > 0 && !isLoading;
-  const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+  const canGoNext =
+    pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+
+  async function loadExportRepairOrders() {
+    const exportedRepairOrders: RepairOrder[] = [];
+    const exportedIds = new Set<number>();
+
+    for (let page = 0; page < MAX_EXPORT_PAGES; page += 1) {
+      const response = await getOrders(
+        buildRepairOrdersEndpoint(
+          page,
+          searchQuery,
+          statusFilter,
+          EXPORT_PAGE_SIZE,
+        ),
+      );
+      const totalRecords = getHeaderNumber(response.headers, "X-Total-Count");
+      const totalPages = getHeaderNumber(response.headers, "X-Total-Pages");
+      const newRepairOrders = response.data.filter((repairOrder) => (
+        !exportedIds.has(repairOrder.id)
+      ));
+
+      newRepairOrders.forEach((repairOrder) => exportedIds.add(repairOrder.id));
+      exportedRepairOrders.push(...newRepairOrders);
+
+      if (response.data.length === 0 || newRepairOrders.length === 0) {
+        break;
+      }
+
+      if (totalRecords !== null && exportedRepairOrders.length >= totalRecords) {
+        break;
+      }
+
+      if (totalPages !== null && page >= totalPages - 1) {
+        break;
+      }
+
+      if (totalRecords === null && totalPages === null && response.data.length < EXPORT_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    return exportedRepairOrders;
+  }
+
+  async function handleExport(format: ExportFileFormat) {
+    try {
+      setError(null);
+      setIsExporting(true);
+
+      const exportedRepairOrders = await loadExportRepairOrders();
+
+      downloadTableExport<RepairOrder>({
+        filenameBase: "fixdesk-repair-orders",
+        format,
+        rootElement: "repairOrders",
+        rowElement: "repairOrder",
+        rows: exportedRepairOrders,
+        columns: [
+          {
+            header: "Order ID",
+            xmlTag: "orderId",
+            value: (repairOrder) => formatRepairOrderId(repairOrder.id),
+          },
+          {
+            header: "Customer ID",
+            xmlTag: "customerId",
+            value: (repairOrder) => formatCustomerId(repairOrder.customerId),
+          },
+          {
+            header: "Device ID",
+            xmlTag: "deviceId",
+            value: (repairOrder) => formatDeviceId(repairOrder.deviceId),
+          },
+          {
+            header: "Status",
+            xmlTag: "status",
+            value: (repairOrder) => repairOrder.status,
+          },
+          {
+            header: "Received At",
+            xmlTag: "receivedAt",
+            value: (repairOrder) => formatReceivedAt(repairOrder.receivedAt),
+          },
+          {
+            header: "Completed At",
+            xmlTag: "completedAt",
+            value: (repairOrder) => formatCompletedAt(repairOrder),
+          },
+        ],
+      });
+    } catch {
+      setError(
+        "The repair order export failed. Check whether the backend API is still reachable.",
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
@@ -273,9 +413,9 @@ export function RepairOrderListPage() {
   }
 
   function handleStatusCardClick(status: OrderStatus) {
-    setStatusFilter((currentStatusFilter) => (
-      currentStatusFilter === status ? "" : status
-    ));
+    setStatusFilter((currentStatusFilter) =>
+      currentStatusFilter === status ? "" : status,
+    );
   }
 
   return (
@@ -294,7 +434,10 @@ export function RepairOrderListPage() {
         </Link>
       </header>
 
-      <div className="repair-status-summary" aria-label="Repair order status overview">
+      <div
+        className="repair-status-summary"
+        aria-label="Repair order status overview"
+      >
         {repairOrderStatusCards.map(({ status, label, className }) => {
           const count = statusCounts[status];
           const isActive = statusFilter === status;
@@ -308,7 +451,7 @@ export function RepairOrderListPage() {
               onClick={() => handleStatusCardClick(status)}
             >
               <span className="repair-status-card__value">
-                {isLoadingStatusCounts ? "—" : count ?? 0}
+                {isLoadingStatusCounts ? "—" : (count ?? 0)}
               </span>
               <span className="repair-status-card__label">{label}</span>
             </button>
@@ -317,9 +460,14 @@ export function RepairOrderListPage() {
       </div>
 
       <div className="registry-toolbar">
-        <label className="registry-search" htmlFor="repair-order-registry-search">
+        <label
+          className="registry-search"
+          htmlFor="repair-order-registry-search"
+        >
           <span className="registry-search__label">Search repair orders</span>
-          <span className="registry-search__icon" aria-hidden="true">⌕</span>
+          <span className="registry-search__icon" aria-hidden="true">
+            ⌕
+          </span>
           <input
             id="repair-order-registry-search"
             type="search"
@@ -329,7 +477,10 @@ export function RepairOrderListPage() {
           />
         </label>
 
-        <label className="registry-status-filter" htmlFor="repair-order-status-filter">
+        <label
+          className="registry-status-filter"
+          htmlFor="repair-order-status-filter"
+        >
           <span>Status</span>
           <select
             id="repair-order-status-filter"
@@ -340,16 +491,37 @@ export function RepairOrderListPage() {
             <option value="">All Statuses</option>
             <option value={OrderStatus.RECEIVED}>Received</option>
             <option value={OrderStatus.IN_REPAIR}>In Repair</option>
-            <option value={OrderStatus.WAITING_FOR_PARTS}>Waiting For Parts</option>
+            <option value={OrderStatus.WAITING_FOR_PARTS}>
+              Waiting For Parts
+            </option>
             <option value={OrderStatus.COMPLETED}>Completed</option>
             <option value={OrderStatus.CANCELLED}>Cancelled</option>
           </select>
         </label>
 
-        <div className="registry-toolbar__actions">
-          <button className="registry-secondary-action" type="button">
+        <div className="registry-toolbar__actions registry-export-actions">
+          <button
+            className="registry-secondary-action"
+            type="button"
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("csv");
+            }}
+          >
             <span aria-hidden="true">⇩</span>
-            Export
+            CSV
+          </button>
+
+          <button
+            className="registry-secondary-action"
+            type="button"
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("xml");
+            }}
+          >
+            <span aria-hidden="true">⇩</span>
+            XML
           </button>
         </div>
       </div>
@@ -362,7 +534,10 @@ export function RepairOrderListPage() {
       )}
 
       {!isLoading && error && (
-        <ErrorState title="Repair orders could not be loaded" description={error} />
+        <ErrorState
+          title="Repair orders could not be loaded"
+          description={error}
+        />
       )}
 
       {!isLoading && !error && repairOrders.length > 0 && (
@@ -376,6 +551,7 @@ export function RepairOrderListPage() {
                   <th>Device ID</th>
                   <th>Status</th>
                   <th>Received At</th>
+                  <th>Completed</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -395,6 +571,9 @@ export function RepairOrderListPage() {
                     </td>
                     <td className="registry-table__mono">
                       {formatReceivedAt(repairOrder.receivedAt)}
+                    </td>
+                    <td className="registry-table__mono">
+                      {formatCompletedAt(repairOrder)}
                     </td>
                     <td>
                       <Link
@@ -426,16 +605,21 @@ export function RepairOrderListPage() {
 
               {visiblePages.map((page, index) => {
                 const previousPage = visiblePages[index - 1];
-                const shouldShowGap = previousPage !== undefined && page - previousPage > 1;
+                const shouldShowGap =
+                  previousPage !== undefined && page - previousPage > 1;
 
                 return (
                   <span className="registry-page-button-group" key={page}>
-                    {shouldShowGap && <span className="registry-pagination__ellipsis">...</span>}
+                    {shouldShowGap && (
+                      <span className="registry-pagination__ellipsis">...</span>
+                    )}
                     <button
                       className="registry-page-button"
                       type="button"
                       disabled={isLoading || page === pagination.currentPage}
-                      aria-current={page === pagination.currentPage ? "page" : undefined}
+                      aria-current={
+                        page === pagination.currentPage ? "page" : undefined
+                      }
                       onClick={() => loadRepairOrders(page)}
                     >
                       {page + 1}

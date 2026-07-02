@@ -6780,3 +6780,46 @@ html[data-theme="light"] .legal-page__actions {
     min-height: 9rem !important;
   }
 }
+
+/* Registry export actions */
+
+.registry-export-actions {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.registry-export-actions .registry-secondary-action {
+  min-width: 6.25rem;
+  justify-content: center;
+}
+
+.registry-secondary-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+  box-shadow: 4px 4px 0 var(--color-border-dark);
+}
+
+.registry-secondary-action:disabled:hover {
+  background-color: var(--color-surface-highest);
+  color: var(--color-text-inverse);
+}
+
+body[data-theme="light"] .registry-secondary-action:disabled:hover {
+  background-color: var(--color-surface-highest);
+  color: var(--color-text);
+}
+
+@media (max-width: 720px) {
+  .registry-export-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .registry-export-actions .registry-secondary-action {
+    flex: 1;
+    width: 100%;
+  }
+}
