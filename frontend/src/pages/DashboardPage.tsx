@@ -4,10 +4,13 @@ import { Link } from "react-router-dom";
 import { getCustomers } from "../features/customers/CustomerApi";
 import { getDevices } from "../features/devices/DeviceApi";
 import { getOrders } from "../features/repair-orders/RepairOrderApi";
+import { parseLinks } from "../shared/api/httpClient";
 import { ErrorState } from "../shared/components/ErrorState";
 import { LoadingState } from "../shared/components/LoadingState";
 import { StatusBadge } from "../shared/components/StatusBadge";
 import { OrderStatus, type Customer, type Device, type RepairOrder } from "../shared/types";
+
+const DASHBOARD_PAGE_SIZE = 100;
 
 type IconProps = {
   className?: string;
@@ -18,6 +21,13 @@ type DashboardData = {
   devices: Device[];
   repairOrders: RepairOrder[];
 };
+
+type PaginatedResponse<T> = {
+  data: T[];
+  headers: Headers;
+};
+
+type PaginatedLoader<T> = (endpoint?: string) => Promise<PaginatedResponse<T>>;
 
 function UsersIcon({ className }: IconProps) {
   return (
@@ -61,9 +71,49 @@ function ClipboardIcon({ className }: IconProps) {
   );
 }
 
-function isOpenOrder(repairOrder: RepairOrder) {
+function buildPagedEndpoint(resourcePath: string, page: number) {
+  const offset = page * DASHBOARD_PAGE_SIZE;
+
+  return `${resourcePath}?page=${page}&offset=${offset}&size=${DASHBOARD_PAGE_SIZE}`;
+}
+
+async function loadAllPages<T>(
+  resourcePath: string,
+  loadPage: PaginatedLoader<T>,
+) {
+  const items: T[] = [];
+  const visitedEndpoints = new Set<string>();
+  let endpoint: string | null = buildPagedEndpoint(resourcePath, 0);
+
+  while (endpoint !== null && !visitedEndpoints.has(endpoint)) {
+    visitedEndpoints.add(endpoint);
+
+    const response = await loadPage(endpoint);
+    items.push(...response.data);
+
+    const links = parseLinks(response.headers.get("Link"));
+    endpoint = links.next ?? null;
+  }
+
+  return items;
+}
+
+function isActiveOrder(repairOrder: RepairOrder) {
   return repairOrder.status !== OrderStatus.COMPLETED
     && repairOrder.status !== OrderStatus.CANCELLED;
+}
+
+function sortRepairOrdersByNewest(repairOrders: RepairOrder[]) {
+  return [...repairOrders].sort((left, right) => {
+    const rightDate = Date.parse(right.receivedAt);
+    const leftDate = Date.parse(left.receivedAt);
+
+    if (!Number.isNaN(rightDate) && !Number.isNaN(leftDate) && rightDate !== leftDate) {
+      return rightDate - leftDate;
+    }
+
+    return right.id - left.id;
+  });
 }
 
 /**
@@ -83,16 +133,16 @@ export function DashboardPage() {
       setIsLoadingDashboard(true);
       setError(null);
 
-      const [customersResponse, devicesResponse, repairOrdersResponse] = await Promise.all([
-        getCustomers("/customers?size=100"),
-        getDevices("/devices?size=100"),
-        getOrders("/orders?size=100"),
+      const [customers, devices, repairOrders] = await Promise.all([
+        loadAllPages("/customers", getCustomers),
+        loadAllPages("/devices", getDevices),
+        loadAllPages("/orders", getOrders),
       ]);
 
       setDashboardData({
-        customers: customersResponse.data,
-        devices: devicesResponse.data,
-        repairOrders: repairOrdersResponse.data,
+        customers,
+        devices,
+        repairOrders,
       });
     } catch {
       setError("The dashboard data could not be loaded. Check whether the backend API is running.");
@@ -107,10 +157,14 @@ export function DashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
-  const recentRepairOrders = dashboardData.repairOrders.slice(0, 5);
-  const openOrderCount = dashboardData.repairOrders.filter(isOpenOrder).length;
+  const sortedRepairOrders = sortRepairOrdersByNewest(dashboardData.repairOrders);
+  const recentRepairOrders = sortedRepairOrders.slice(0, 5);
+  const activeOrderCount = dashboardData.repairOrders.filter(isActiveOrder).length;
   const completedOrderCount = dashboardData.repairOrders.filter(
     (repairOrder) => repairOrder.status === OrderStatus.COMPLETED,
+  ).length;
+  const cancelledOrderCount = dashboardData.repairOrders.filter(
+    (repairOrder) => repairOrder.status === OrderStatus.CANCELLED,
   ).length;
 
   if (isLoadingDashboard) {
@@ -200,13 +254,23 @@ export function DashboardPage() {
         </article>
 
         <article>
-          <span className="stat-value">{openOrderCount}</span>
-          <span className="stat-label">Open Orders</span>
+          <span className="stat-value">{dashboardData.repairOrders.length}</span>
+          <span className="stat-label">Total Orders</span>
+        </article>
+
+        <article>
+          <span className="stat-value">{activeOrderCount}</span>
+          <span className="stat-label">Active Orders</span>
         </article>
 
         <article>
           <span className="stat-value">{completedOrderCount}</span>
           <span className="stat-label">Completed</span>
+        </article>
+
+        <article>
+          <span className="stat-value">{cancelledOrderCount}</span>
+          <span className="stat-label">Cancelled</span>
         </article>
       </div>
 
