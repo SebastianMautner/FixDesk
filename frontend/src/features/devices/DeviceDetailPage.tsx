@@ -1,5 +1,6 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { deviceDummy1, deviceDummy2 } from "./DeviceData";
+import { deleteDevice } from "./DeviceApi";
 
 const devices = [
   deviceDummy1,
@@ -9,6 +10,7 @@ const devices = [
 export function DeviceDetailPage() {
   const { id } = useParams();
   const device = devices.find((entry) => entry.id === Number(id));
+  const navigate = useNavigate();
 
   if (!device) {
     return (
@@ -49,6 +51,12 @@ export function DeviceDetailPage() {
           <span className="record-card__tag">Device</span>
 
           <div className="actions">
+            <button
+                type="button"
+                onClick={handleDelete}
+            >
+                Delete Device
+            </button>
             <Link className="button-link" to={`/devices/${device.id}/edit`}>
               Edit Device
             </Link>
@@ -58,4 +66,23 @@ export function DeviceDetailPage() {
       </div>
     </section>
   );
+
+  async function handleDelete() {
+      if (!device) return;
+  
+      const confirmed = window.confirm(
+          `Delete customer ${device.serialNumber}?`
+      );
+  
+      if (!confirmed) {
+          return;
+      }
+  
+      try {
+          await deleteDevice(device.id);
+          navigate("/customers");
+      } catch (err) {
+          console.error(err);
+      }
+    }
 }

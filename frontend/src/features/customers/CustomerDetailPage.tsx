@@ -79,6 +79,6 @@ export function CustomerDetailPage() {
     } catch (err) {
         console.error(err);
     }
-}
+  }
 }
 

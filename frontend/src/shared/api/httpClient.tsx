@@ -123,3 +123,19 @@ export const httpClient = {
     put,
     delete: del,
 };
+
+export function parseLinks(header: string | null): Record<string, string> {
+    const result: Record<string, string> = {};
+
+    if (!header) return result;
+
+    for (const part of header.split(",")) {
+        const match = part.match(/<([^>]+)>;\s*rel="([^"]+)"/);
+
+        if (match) {
+            result[match[2]] = match[1];
+        }
+    }
+
+    return result;
+}

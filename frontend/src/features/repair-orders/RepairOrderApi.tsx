@@ -1,8 +1,8 @@
 import { httpClient } from "../../shared/api/httpClient";
 import type { RepairOrder } from "../../shared/types";
 
-export function getOrders() {
-    return httpClient.get<RepairOrder[]>("/orders");
+export function getOrders(endpoint = "/orders") {
+    return httpClient.get<RepairOrder[]>(endpoint);
 }
 
 export function getOrder(id: number) {
