@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+
+import { parseLinks } from "../../shared/api/httpClient";
 import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { SearchInput } from "../../shared/components/SearchInput";
-import { parseLinks } from "../../shared/api/httpClient";
 import type { Device } from "../../shared/types/Device";
 import { getDevices } from "./DeviceApi";
 
@@ -41,8 +42,69 @@ const deviceColumns = [
   },
 ];
 
+function normalizeSearchQuery(searchQuery: string) {
+  return searchQuery.trim().toLowerCase();
+}
+
+function getExactIdSearch(searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const match = /^(?:#|id:?)\s*(\d+)$/.exec(normalizedQuery);
+
+  if (match) {
+    return Number(match[1]);
+  }
+
+  if (/^\d+$/.test(normalizedQuery)) {
+    return Number(normalizedQuery);
+  }
+
+  return null;
+}
+
+function getExactCustomerIdSearch(searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const match = /^(?:customer|customerid|customer-id):?\s*(\d+)$/.exec(normalizedQuery);
+
+  return match ? Number(match[1]) : null;
+}
+
+function getDeviceSearchText(device: Device) {
+  return [
+    device.serialNumber,
+    device.type,
+    device.brand,
+    device.model,
+    device.notes,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function matchesSearch(device: Device, searchQuery: string) {
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+
+  if (normalizedQuery === "") {
+    return true;
+  }
+
+  const exactId = getExactIdSearch(normalizedQuery);
+
+  if (exactId !== null) {
+    return device.id === exactId;
+  }
+
+  const exactCustomerId = getExactCustomerIdSearch(normalizedQuery);
+
+  if (exactCustomerId !== null) {
+    return device.customerId === exactCustomerId;
+  }
+
+  return getDeviceSearchText(device).includes(normalizedQuery);
+}
+
 /**
- * Shows the device overview page with backend-loaded devices and local search.
+ * Shows the device overview page with backend-loaded devices and client-side search.
  */
 export function DeviceListPage() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -51,7 +113,11 @@ export function DeviceListPage() {
   const [error, setError] = useState<string | null>(null);
   const [nextDevicesUrl, setNextDevicesUrl] = useState<string | null>(null);
 
-  const loadDevices = useCallback(async (endpoint = "/devices", append = false) => {
+  const filteredDevices = devices.filter((device) =>
+    matchesSearch(device, searchQuery),
+  );
+
+  const loadDevices = useCallback(async (endpoint = "/devices?size=20", append = false) => {
     try {
       setError(null);
 
@@ -75,17 +141,11 @@ export function DeviceListPage() {
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
-      const trimmedQuery = searchQuery.trim();
-      const endpoint = trimmedQuery
-        ? `/devices?size=20&query=${encodeURIComponent(trimmedQuery)}`
-        : "/devices?size=20";
-
-      // Loading backend data on page entry and search changes intentionally updates local page state.
-      void loadDevices(endpoint);
-    }, 250);
+      void loadDevices();
+    }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [loadDevices, searchQuery]);
+  }, [loadDevices]);
 
   return (
     <section>
@@ -101,7 +161,7 @@ export function DeviceListPage() {
       <div className="toolbar">
         <SearchInput
           label="Search devices"
-          placeholder="Search devices..."
+          placeholder="Search devices, id:4, customer:3..."
           value={searchQuery}
           onChange={setSearchQuery}
         />
@@ -124,23 +184,22 @@ export function DeviceListPage() {
         <ErrorState title="Devices could not be loaded" description={error} />
       )}
 
-      {!isLoading && !error && devices.length > 0 && (
+      {!isLoading && !error && filteredDevices.length > 0 && (
         <DataTable
           columns={deviceColumns}
-          rows={devices}
+          rows={filteredDevices}
           getRowKey={(device) => device.id}
         />
       )}
 
-      {!isLoading && !error && devices.length === 0 && (
+      {!isLoading && !error && filteredDevices.length === 0 && (
         <EmptyState
           title="No devices found"
-          description="Adjust your search or create a new device record."
+          description="Adjust your search or create a new device record. Use id:4 or customer:3 for exact ID searches."
         />
       )}
     </section>
   );
-
 
   function loadMoreDevices() {
     if (!nextDevicesUrl) return;
