@@ -87,7 +87,7 @@ export function CustomerFormPage() {
           <h1>{isEditMode ? "Edit Customer Record" : "Customer Registration"}</h1>
           <div className="record-id-pill">
             <span aria-hidden="true">▣</span>
-            {isEditMode ? `#CUST-${id}` : "NEW SUBJECT"}
+            {isEditMode ? `#CUST-${id}` : "NEW CUSTOMER"}
           </div>
         </div>
       </header>
@@ -105,7 +105,7 @@ export function CustomerFormPage() {
               <div className="record-field-stack">
                 <div className="record-field">
                   <span className="record-field__label">Mode</span>
-                  <strong>{isEditMode ? "Update existing subject" : "Create new subject"}</strong>
+                  <strong>{isEditMode ? "Update existing customer" : "Create new customer"}</strong>
                 </div>
 
                 <div className="record-field">
@@ -146,7 +146,7 @@ export function CustomerFormPage() {
 
           <div className="customer-record-main">
             <section className="record-module record-module--form">
-              <h2>Subject Identity</h2>
+              <h2>Identity</h2>
 
               <div className="customer-record-form-fields customer-record-form-fields--two">
                 <label className="record-form-field">
@@ -176,7 +176,7 @@ export function CustomerFormPage() {
             </section>
 
             <section className="record-module record-module--form">
-              <h2>Communication Channel</h2>
+              <h2>Communication</h2>
 
               <div className="customer-record-form-fields customer-record-form-fields--two">
                 <label className="record-form-field">
@@ -231,7 +231,7 @@ export function CustomerFormPage() {
                     ? "Saving..."
                     : isEditMode
                       ? "Save Record"
-                      : "Register Subject"}
+                      : "Register Customer"}
                 </button>
               </div>
             </div>

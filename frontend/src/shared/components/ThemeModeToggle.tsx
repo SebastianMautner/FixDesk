@@ -28,11 +28,12 @@ function applyTheme(theme: ThemeMode) {
 }
 
 /**
- * Toggles the FixDesk UI between the default dark workstation theme and a light
- * variant. The selected mode is persisted locally for the next visit.
+ * Toggles the FixDesk UI between the dark workstation theme and the light
+ * archive theme. The selected mode is persisted in local storage.
  */
 export function ThemeModeToggle() {
   const inputId = useId();
+  const maskId = `theme-toggle-line-mask-${inputId.replace(/:/g, "")}`;
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const isLightTheme = theme === "light";
 
@@ -45,18 +46,20 @@ export function ThemeModeToggle() {
     setTheme((currentTheme) => currentTheme === "dark" ? "light" : "dark");
   }
 
-  const movingBallStyle: ToggleCssVariables = {
-    "--_toCenterXOffset": "38px",
-  };
+  const traceStyles: ToggleCssVariables[] = [
+    { "--_toCenterXOffset": "5.76px", "--_appearOffset": "-.1s" },
+    { "--_toCenterXOffset": "3px", "--_appearOffset": ".02s" },
+    { "--_toCenterXOffset": "0px", "--_appearOffset": ".07s" },
+    { "--_toCenterXOffset": "-2.75px", "--_appearOffset": ".13s" },
+  ];
 
-  const traceBallStyle: ToggleCssVariables = {
-    "--_toCenterXOffset": "38px",
-    "--_appearOffset": "0s",
+  const ballStyle: ToggleCssVariables = {
+    "--_toCenterXOffset": "-5.7px",
   };
 
   return (
     <label
-      className="st-reduceMotionToggleBtn theme-mode-toggle"
+      className="theme-mode-toggle st-reduceMotionToggleBtn"
       htmlFor={inputId}
       title={`Switch to ${isLightTheme ? "dark" : "light"} mode`}
     >
@@ -64,63 +67,95 @@ export function ThemeModeToggle() {
         {isLightTheme ? "Light" : "Dark"}
       </span>
 
-      <input
-        id={inputId}
-        className="reduceMotionToggleInput"
-        type="checkbox"
-        checked={isLightTheme}
-        onChange={handleThemeChange}
-        aria-label={`Switch to ${isLightTheme ? "dark" : "light"} mode`}
-      />
+      <span className="theme-mode-toggle__control" aria-hidden="true">
+        <input
+          id={inputId}
+          className="reduceMotionToggleInput"
+          type="checkbox"
+          checked={isLightTheme}
+          onChange={handleThemeChange}
+          aria-label={`Switch to ${isLightTheme ? "dark" : "light"} mode`}
+        />
 
-      <svg
-        className="reduceMotionToggle"
-        viewBox="0 0 82 44"
-        role="img"
-        aria-hidden="true"
-      >
-        <rect
-          className="theme-mode-toggle__track"
-          x="2"
-          y="6"
-          width="78"
-          height="32"
-          rx="0"
-        />
-        <path
-          className="theme-mode-toggle__orbit"
-          d="M18 22 C28 8, 54 8, 64 22 C54 36, 28 36, 18 22Z"
-        />
-        <circle
-          className="ballTrace"
-          style={traceBallStyle}
-          cx="22"
-          cy="22"
-          r="5"
-        />
-        <circle
-          className="ball"
-          style={movingBallStyle}
-          cx="22"
-          cy="22"
-          r="8"
-        />
-        <line
-          className="line"
-          x1="41"
-          y1="12"
-          x2="41"
-          y2="32"
-        />
-        <path
-          className="theme-mode-toggle__spark theme-mode-toggle__spark--left"
-          d="M13 12 L15 16 L19 18 L15 20 L13 24 L11 20 L7 18 L11 16Z"
-        />
-        <path
-          className="theme-mode-toggle__spark theme-mode-toggle__spark--right"
-          d="M67 12 L69 16 L73 18 L69 20 L67 24 L65 20 L61 18 L65 16Z"
-        />
-      </svg>
+        <svg
+          className="reduceMotionToggle"
+          strokeWidth={0}
+          stroke="currentColor"
+          fill="currentColor"
+          viewBox="0 0 18 18"
+          height={18}
+          width={18}
+          focusable="false"
+        >
+          <mask id={maskId}>
+            <rect fill="white" height={18} width={18} />
+            <rect
+              className="line"
+              fill="black"
+              height={16}
+              width="4.1"
+              y={-5}
+              x="9.807"
+              style={{ transform: "rotate(30deg)", transformOrigin: "center" }}
+            />
+          </mask>
+
+          <rect
+            className="line"
+            height={13}
+            width="1.3"
+            y="-3.3"
+            x="11.3"
+            style={{ transform: "rotate(30deg)", transformOrigin: "center" }}
+          />
+
+          <g mask={`url(#${maskId})`}>
+            <circle
+              className="ballTrace"
+              style={traceStyles[0]}
+              fill="none"
+              strokeWidth=".1"
+              r="2.95"
+              cy={9}
+              cx="3.24"
+            />
+            <circle
+              className="ballTrace"
+              style={traceStyles[1]}
+              fill="none"
+              strokeWidth=".2"
+              r="2.9"
+              cy={9}
+              cx={6}
+            />
+            <circle
+              className="ballTrace"
+              style={traceStyles[2]}
+              fill="none"
+              strokeWidth=".3"
+              r="2.8"
+              cy={9}
+              cx={9}
+            />
+            <circle
+              className="ballTrace"
+              style={traceStyles[3]}
+              fill="none"
+              strokeWidth=".4"
+              r="2.75"
+              cy={9}
+              cx="11.75"
+            />
+            <circle
+              className="ball"
+              style={ballStyle}
+              r={3}
+              cy={9}
+              cx="14.7"
+            />
+          </g>
+        </svg>
+      </span>
     </label>
   );
 }
