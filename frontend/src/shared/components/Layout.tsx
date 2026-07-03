@@ -4,32 +4,32 @@ import { Navbar } from "./Navbar";
 import { ThemeModeToggle } from "./ThemeModeToggle";
 
 /**
- 
-Provides the shared FixDesk application shell with the technical header,
-primary navigation, theme control, routed page content, and legal footer.*/
+ * Provides the shared FixDesk application shell with the technical header,
+ * primary navigation, theme control, routed page content, and legal footer.
+ */
 export function Layout() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-headerinner">
-          <div className="app-headerbrand-zone">
+        <div className="app-header__inner">
+          <div className="app-header__brand-zone">
             <div className="brand" aria-label="FixDesk Repair Shop Manager">
               <img
-                className="brandlogo"
+                className="brand__logo"
                 src="/fixdesk-logo.svg"
                 alt="FixDesk logo"
               />
 
-              <div className="brandcopy">
-                <h1 className="brandtitle">FixDesk</h1>
-                <p className="brandsubtitle">Repair Shop Manager</p>
+              <div className="brand__copy">
+                <h1 className="brand__title">FixDesk</h1>
+                <p className="brand__subtitle">Repair Shop Manager</p>
               </div>
             </div>
 
             <Navbar />
           </div>
 
-          <div className="app-headertools" aria-label="Display controls">
+          <div className="app-header__tools" aria-label="Display controls">
             <ThemeModeToggle />
           </div>
         </div>
@@ -40,7 +40,7 @@ export function Layout() {
       </main>
 
       <footer className="app-footer" aria-label="Legal footer">
-        <p className="app-footersystem-line">
+        <p className="app-footer__system-line">
           © 2026 FixDesk Repair Systems | CORE_v2.5.0
         </p>
 
