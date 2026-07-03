@@ -1,5 +1,30 @@
 @import url("https://fonts.googleapis.com/css2?family=Anton&family=Hanken+Grotesk:wght@400;500;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap");
 
+/* ==========================================================================
+   FixDesk Global Stylesheet
+
+   Cascade-safe ordered version. The base/component/page sections are grouped
+   with clear dividers, while the final override layer intentionally remains at
+   the bottom so the late visual polish keeps winning the cascade.
+
+   Structure:
+   01 App shell and global layout
+   02 Dashboard
+   03 Shared UI components
+   04 Archive / registry list pages
+   05 Customer pages
+   06 Device pages
+   07 Repair order pages
+   08 Error and system routes
+   09 Theme system
+   10 Final cascade overrides and polish
+   ========================================================================== */
+
+/* ==========================================================================
+   00 FOUNDATION, TOKENS, RESET
+   ========================================================================== */
+
+
 :root {
   font-family: "Hanken Grotesk", system-ui, sans-serif;
 
@@ -107,6 +132,11 @@ body::before {
   background-color: var(--color-primary);
   border: 2px solid var(--color-border-dark);
 }
+
+
+/* ==========================================================================
+   01 APP SHELL AND GLOBAL LAYOUT
+   ========================================================================== */
 
 /* App shell */
 
@@ -352,6 +382,11 @@ p {
   text-transform: uppercase;
 }
 
+
+/* ==========================================================================
+   02 DASHBOARD
+   ========================================================================== */
+
 /* Dashboard */
 
 .dashboard {
@@ -581,6 +616,11 @@ p {
   color: #000000;
   font-size: clamp(1.6rem, 4vw, 2rem);
 }
+
+
+/* ==========================================================================
+   03 SHARED UI COMPONENTS
+   ========================================================================== */
 
 /* Status badges */
 
@@ -1979,6 +2019,11 @@ dd {
   }
 }
 
+
+/* ==========================================================================
+   04 ARCHIVE / REGISTRY LIST PAGES
+   ========================================================================== */
+
 /* Customer registry archive page
    Applies the customer archive HTML direction to the existing React page. */
 .registry-page {
@@ -2403,6 +2448,11 @@ dd {
     border-left: 0;
   }
 }
+
+
+/* ==========================================================================
+   05 CUSTOMER PAGES
+   ========================================================================== */
 
 /* Customer record detail page
    Applies the dark customer record HTML direction to the backend-loaded React detail view. */
@@ -3354,6 +3404,11 @@ dd {
   }
 }
 
+
+/* ==========================================================================
+   06 DEVICE PAGES
+   ========================================================================== */
+
 /* Device archive page
    Reuses the customer registry archive layout while keeping the device-specific table data. */
 .registry-page--devices .registry-table {
@@ -3878,6 +3933,11 @@ dd {
     font-size: 1.7rem;
   }
 }
+
+
+/* ==========================================================================
+   07 REPAIR ORDER PAGES
+   ========================================================================== */
 
 /* Repair order service queue page
    Reuses the customer and device registry archive styling for a consistent list-page system. */
@@ -4676,6 +4736,11 @@ button.repair-status-card:active,
   }
 }
 
+
+/* ==========================================================================
+   08 ERROR AND SYSTEM ROUTES
+   ========================================================================== */
+
 /* System error / 404 route page
    Keeps the custom error redesign inside the shared FixDesk shell. */
 .system-error-page {
@@ -4902,6 +4967,11 @@ button.repair-status-card:active,
     text-align: center;
   }
 }
+
+
+/* ==========================================================================
+   09 THEME SYSTEM
+   ========================================================================== */
 
 /* Light theme variant */
 
@@ -5508,6 +5578,11 @@ html[data-theme="light"] .registry-type-badge {
   border-color: #000000;
 }
 
+
+
+/* ==========================================================================
+   10 FINAL CASCADE OVERRIDES AND POLISH
+   ========================================================================== */
 
 /* Customer record linked assets alignment polish
    Removes the former activity-log space and lets linked assets fill the right column
@@ -7197,4 +7272,602 @@ body[data-theme="light"] .registry-secondary-action:disabled:hover {
     justify-self: start;
     white-space: normal;
   }
+}
+
+/* Light mode contrast polish
+   Append this block at the end of src/index.css.
+   It keeps dark mode untouched and fixes the light-mode surfaces that were still
+   using dark terminal/pagination styling or low-contrast live status dots. */
+
+html[data-theme="light"] .dashboard-status {
+  border-color: var(--color-border-dark) !important;
+  background-color: var(--color-primary) !important;
+  color: var(--color-primary-dark) !important;
+  box-shadow: 4px 4px 0 var(--color-border-dark) !important;
+}
+
+html[data-theme="light"] .dashboard-status .status-dot {
+  background-color: var(--color-primary-dark) !important;
+  box-shadow: 0 0 0 4px rgba(0, 161, 168, 0.22), 0 0 12px rgba(0, 161, 168, 0.75) !important;
+}
+
+html[data-theme="light"] .dashboard-status--offline {
+  background-color: var(--color-secondary) !important;
+  color: #2f0906 !important;
+}
+
+html[data-theme="light"] .dashboard-status--offline .status-dot {
+  background-color: #2f0906 !important;
+  box-shadow: 0 0 0 4px rgba(147, 0, 10, 0.18), 0 0 12px rgba(147, 0, 10, 0.55) !important;
+}
+
+html[data-theme="light"] .dashboard-status--checking .status-dot {
+  background-color: #6b3a00 !important;
+  box-shadow: 0 0 0 4px rgba(255, 165, 74, 0.22), 0 0 12px rgba(255, 165, 74, 0.7) !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics {
+  border-color: var(--color-border-dark) !important;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(0, 161, 168, 0.16), transparent 13rem),
+    linear-gradient(to right, rgba(19, 19, 19, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(19, 19, 19, 0.08) 1px, transparent 1px),
+    #f4f1ef !important;
+  background-size: auto, 18px 18px, 18px 18px, auto !important;
+  box-shadow: var(--shadow-hard-large) !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics::before {
+  border-color: rgba(0, 161, 168, 0.28) !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics::after {
+  background:
+    repeating-radial-gradient(circle, rgba(0, 161, 168, 0.14) 0 1px, transparent 1px 16px),
+    conic-gradient(from 90deg, transparent, rgba(0, 161, 168, 0.2), transparent 24%, transparent 100%) !important;
+  opacity: 0.5 !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics__overlay {
+  color: var(--color-text) !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics__tag {
+  border-color: var(--color-border-dark) !important;
+  background-color: var(--color-primary) !important;
+  color: var(--color-primary-dark) !important;
+  box-shadow: 3px 3px 0 var(--color-border-dark) !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics strong {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.25rem 0.65rem 0.35rem;
+  background-color: var(--color-primary) !important;
+  color: var(--color-primary-dark) !important;
+  text-shadow: none !important;
+  box-shadow: 0 0 18px rgba(0, 161, 168, 0.26) !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics__bottomline {
+  opacity: 0.9 !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics--offline {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(147, 0, 10, 0.1), transparent 13rem),
+    linear-gradient(to right, rgba(19, 19, 19, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(19, 19, 19, 0.08) 1px, transparent 1px),
+    #f4f1ef !important;
+}
+
+html[data-theme="light"] .dashboard-diagnostics--offline .dashboard-diagnostics__tag,
+html[data-theme="light"] .dashboard-diagnostics--offline strong {
+  background-color: var(--color-secondary) !important;
+  color: #2f0906 !important;
+}
+
+html[data-theme="light"] .registry-pagination {
+  background-color: var(--color-paper) !important;
+  color: var(--color-text) !important;
+  border-top-color: var(--color-border-dark) !important;
+}
+
+html[data-theme="light"] .registry-pagination > span,
+html[data-theme="light"] .registry-pagination__ellipsis,
+html[data-theme="light"] .registry-page-jump label {
+  color: var(--color-primary-strong) !important;
+}
+
+html[data-theme="light"] .registry-page-button,
+html[data-theme="light"] .registry-secondary-action {
+  border-color: var(--color-border-dark) !important;
+  background-color: var(--color-paper-soft) !important;
+  color: var(--color-text) !important;
+  box-shadow: 3px 3px 0 var(--color-border-dark) !important;
+}
+
+html[data-theme="light"] .registry-page-button[aria-current="page"] {
+  background-color: var(--color-primary) !important;
+  color: var(--color-primary-dark) !important;
+}
+
+html[data-theme="light"] .registry-page-jump {
+  border-left-color: var(--color-border-soft) !important;
+}
+
+html[data-theme="light"] .registry-page-jump input {
+  border-color: var(--color-border-dark) !important;
+  background-color: var(--color-paper-soft) !important;
+  color: var(--color-text) !important;
+}
+
+html[data-theme="light"] .repair-notes-module {
+  border-color: var(--color-primary-strong) !important;
+  background-color: var(--color-paper-soft) !important;
+  box-shadow: 6px 6px 0 var(--color-primary-strong) !important;
+}
+
+html[data-theme="light"] .repair-terminal-panel {
+  border-color: var(--color-border-dark) !important;
+  background-color: var(--color-paper) !important;
+  color: var(--color-text) !important;
+}
+
+html[data-theme="light"] .repair-terminal-prompt,
+html[data-theme="light"] .repair-terminal-cursor {
+  color: var(--color-primary-strong) !important;
+}
+
+html[data-theme="light"] .repair-metadata-module,
+html[data-theme="light"] .repair-target-module,
+html[data-theme="light"] .repair-link-card {
+  background-color: var(--color-paper-soft) !important;
+  color: var(--color-text) !important;
+}
+
+html[data-theme="light"] .repair-metadata-row strong,
+html[data-theme="light"] .repair-readonly-field a,
+html[data-theme="light"] .repair-readonly-field strong,
+html[data-theme="light"] .repair-readonly-field code,
+html[data-theme="light"] .repair-link-card {
+  color: var(--color-text) !important;
+}
+
+/* Final form-button polish and theme switch replacement
+   Append this block at the very bottom of src/index.css. */
+
+/* Form action buttons: keep all create/edit/cancel actions in the same hard
+   FixDesk button language in both light and dark mode. */
+.record-form-actions .record-form-action-buttons a,
+.record-form-actions .record-form-action-buttons button,
+.record-form-actions .actions a,
+.record-form-actions .actions button,
+.customer-form-actions a,
+.customer-form-actions button,
+.device-form-page .record-form-actions a,
+.device-form-page .record-form-actions button,
+.repair-order-form-page .record-form-actions a,
+.repair-order-form-page .record-form-actions button {
+  min-height: 4.4rem !important;
+  padding: 1rem 1.8rem !important;
+  border: 3px solid #111111 !important;
+  border-radius: 0 !important;
+  box-shadow: 8px 8px 0 #000000 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.65rem !important;
+  font-family: "JetBrains Mono", monospace !important;
+  font-size: clamp(1rem, 1.1vw, 1.2rem) !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  text-decoration: none !important;
+}
+
+.record-form-actions .record-form-action-buttons .record-action--primary,
+.record-form-actions .record-form-action-buttons button.record-action--primary,
+.record-form-actions .actions .record-action--primary,
+.record-form-actions .actions button.record-action--primary,
+.customer-form-actions .record-action--primary,
+.device-form-page .record-form-actions button.record-action--primary,
+.repair-order-form-page .record-form-actions button.record-action--primary {
+  background: var(--color-primary) !important;
+  color: #071112 !important;
+}
+
+.record-form-actions .record-form-action-buttons a:not(.record-action--primary),
+.record-form-actions .actions a:not(.record-action--primary),
+.customer-form-actions a:not(.record-action--primary),
+.device-form-page .record-form-actions a:not(.record-action--primary),
+.repair-order-form-page .record-form-actions a:not(.record-action--primary) {
+  background: var(--color-paper) !important;
+  color: #111111 !important;
+}
+
+.record-form-actions .record-form-action-buttons a:hover,
+.record-form-actions .record-form-action-buttons button:hover,
+.record-form-actions .actions a:hover,
+.record-form-actions .actions button:hover,
+.customer-form-actions a:hover,
+.customer-form-actions button:hover,
+.device-form-page .record-form-actions a:hover,
+.device-form-page .record-form-actions button:hover,
+.repair-order-form-page .record-form-actions a:hover,
+.repair-order-form-page .record-form-actions button:hover {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 10px 10px 0 #000000 !important;
+}
+
+.record-form-actions .record-form-action-buttons a:active,
+.record-form-actions .record-form-action-buttons button:active,
+.record-form-actions .actions a:active,
+.record-form-actions .actions button:active,
+.customer-form-actions a:active,
+.customer-form-actions button:active,
+.device-form-page .record-form-actions a:active,
+.device-form-page .record-form-actions button:active,
+.repair-order-form-page .record-form-actions a:active,
+.repair-order-form-page .record-form-actions button:active {
+  transform: translate(3px, 3px) !important;
+  box-shadow: 4px 4px 0 #000000 !important;
+}
+
+.record-form-actions .record-form-action-buttons button:disabled,
+.record-form-actions .actions button:disabled,
+.customer-form-actions button:disabled,
+.device-form-page .record-form-actions button:disabled,
+.repair-order-form-page .record-form-actions button:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.58 !important;
+  transform: none !important;
+  box-shadow: 8px 8px 0 #000000 !important;
+}
+
+/* New compact animated theme switch. The React component keeps the existing
+   light/dark behavior, this only replaces the visual treatment. */
+.app-header__tools {
+  min-width: max-content !important;
+}
+
+.theme-mode-toggle {
+  width: auto !important;
+  min-height: 2.65rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 0.7rem !important;
+  color: var(--color-text-inverse-muted) !important;
+  cursor: pointer !important;
+  user-select: none !important;
+}
+
+.theme-mode-toggle__label {
+  font-family: "JetBrains Mono", monospace !important;
+  font-size: 0.72rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+  color: var(--color-primary) !important;
+}
+
+.theme-mode-toggle__control {
+  width: 3.15rem !important;
+  aspect-ratio: 1 !important;
+  position: relative !important;
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+}
+
+.theme-mode-toggle .reduceMotionToggle {
+  width: 100% !important;
+  height: 100% !important;
+  color: currentColor !important;
+}
+
+.theme-mode-toggle.st-reduceMotionToggleBtn {
+  position: relative !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput {
+  opacity: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: 1 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+}
+
+.theme-mode-toggle svg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+.theme-mode-toggle svg .line {
+  transform: scaleX(0) !important;
+  transform-origin: center !important;
+  fill: currentColor !important;
+}
+
+.theme-mode-toggle .ball,
+.theme-mode-toggle .ballTrace {
+  fill: var(--color-primary) !important;
+  stroke: currentColor !important;
+  transform-box: fill-box !important;
+  transform-origin: center !important;
+}
+
+.theme-mode-toggle .ballTrace {
+  opacity: 0.72 !important;
+}
+
+.theme-mode-toggle:hover {
+  color: var(--color-primary) !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput:not(:checked) + svg .ballTrace {
+  animation: ballTrace_toggleMotionOff9371A 0.3s ease 0s 1 forwards,
+    ballTrace_toggleMotionOff9371B 0.1s steps(2, end)
+      calc(0.32s + var(--_appearOffset)) 1 forwards !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput:not(:checked) + svg .ball {
+  animation: ball_toggleMotionOn9371A 0.3s ease 0s 1 forwards,
+    ball_toggleMotionOn9371B 0.4s cubic-bezier(0.165, 0.84, 0.45, 1.11) 0.3s 1 forwards !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput:checked + svg circle {
+  animation: ball_toggleMotionOff9371 0.9s linear 0s 1 forwards !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput:checked + svg .line {
+  animation: line_toggleMotionOff9371 0.32s cubic-bezier(0.075, 0.82, 0.165, 1) 0.47s 1 forwards !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput:focus-visible + svg {
+  outline: 3px solid var(--color-primary) !important;
+  outline-offset: 0.25rem !important;
+}
+
+html[data-theme="light"] .theme-mode-toggle {
+  color: #252525 !important;
+}
+
+html[data-theme="light"] .theme-mode-toggle__label {
+  color: var(--color-primary-strong) !important;
+}
+
+@keyframes ball_toggleMotionOff9371 {
+  0% { transform: translateX(0px); }
+  6.66% { transform: translateX(calc(var(--_toCenterXOffset) * 0.45)); }
+  13.33% { transform: translateX(calc(var(--_toCenterXOffset) * 0.77)); }
+  20% { transform: translateX(calc(var(--_toCenterXOffset) * 0.9)); }
+  26.66% { transform: translateX(calc(var(--_toCenterXOffset) * 0.94)); }
+  33.33% { transform: translate(calc(var(--_toCenterXOffset) * 0.965 + 1px), 2px); }
+  35% { transform: translate(calc(var(--_toCenterXOffset) * 0.988), 1px); }
+  37% { transform: translate(calc(var(--_toCenterXOffset) * 0.991 + 1px), -1px); }
+  39% { transform: translate(calc(var(--_toCenterXOffset) * 0.995 - 1px), -2px); }
+  41% { transform: translate(calc(var(--_toCenterXOffset) * 0.999 + 1px), -1px); }
+  43% { transform: translate(calc(var(--_toCenterXOffset) * 0.75), 1px); }
+  45% { transform: translate(calc(var(--_toCenterXOffset) * 0.5), 0px); }
+  100% { transform: translate(calc(var(--_toCenterXOffset) * 0.5), 0px); }
+}
+
+@keyframes line_toggleMotionOff9371 {
+  0% { transform: scaleY(0); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes ball_toggleMotionOn9371A {
+  0% { transform: translate(calc(var(--_toCenterXOffset) * 0.5), 0px); }
+  100% { transform: translate(calc(var(--_toCenterXOffset) - 5.67px), 0px); }
+}
+
+@keyframes ball_toggleMotionOn9371B {
+  0% { transform: translate(calc(var(--_toCenterXOffset) - 5.67px), 0px); }
+  100% { transform: translate(0px, 0px); }
+}
+
+@keyframes ballTrace_toggleMotionOff9371A {
+  0% {
+    opacity: 1;
+    transform: translate(calc(var(--_toCenterXOffset) * 0.5), 0px);
+  }
+  99.9% {
+    opacity: 1;
+    transform: translate(calc(var(--_toCenterXOffset) - 5.67px), 0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--_toCenterXOffset) - 5.67px), 0px);
+  }
+}
+
+@keyframes ballTrace_toggleMotionOff9371B {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-mode-toggle .reduceMotionToggleInput + svg .ball,
+  .theme-mode-toggle .reduceMotionToggleInput + svg .ballTrace,
+  .theme-mode-toggle .reduceMotionToggleInput + svg .line {
+    animation: none !important;
+  }
+
+  .theme-mode-toggle .reduceMotionToggleInput:checked + svg .ball,
+  .theme-mode-toggle .reduceMotionToggleInput:checked + svg .ballTrace {
+    transform: translate(calc(var(--_toCenterXOffset) * 0.5), 0px) !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .theme-mode-toggle__label {
+    display: none !important;
+  }
+}
+
+/* Final dark-mode switch and repair-order diagnostic textarea polish
+   Append this block at the very bottom of src/index.css. */
+
+/* Theme switch: keep the animated SVG, but give it a stricter FixDesk frame so
+   it does not look like loose dots floating in the dark header. */
+.theme-mode-toggle {
+  gap: 0.55rem !important;
+}
+
+.theme-mode-toggle__control {
+  width: 2.65rem !important;
+  height: 1.35rem !important;
+  aspect-ratio: auto !important;
+  border: 2px solid var(--color-primary) !important;
+  background: #101414 !important;
+  box-shadow: 4px 4px 0 #000000 !important;
+  overflow: hidden !important;
+}
+
+.theme-mode-toggle .reduceMotionToggleInput {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+}
+
+.theme-mode-toggle svg {
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 1.72rem !important;
+  height: 1.72rem !important;
+  transform: translate(-50%, -50%) !important;
+}
+
+.theme-mode-toggle .ball,
+.theme-mode-toggle .ballTrace {
+  fill: var(--color-primary) !important;
+  stroke: #e9ffff !important;
+}
+
+.theme-mode-toggle .ballTrace {
+  opacity: 0.48 !important;
+}
+
+.theme-mode-toggle svg .line {
+  fill: #e9ffff !important;
+}
+
+.theme-mode-toggle:hover .theme-mode-toggle__control {
+  background: #071112 !important;
+  box-shadow: 5px 5px 0 #000000 !important;
+}
+
+html[data-theme="light"] .theme-mode-toggle__control {
+  border-color: #111111 !important;
+  background: #f4f0ed !important;
+}
+
+html[data-theme="light"] .theme-mode-toggle .ball,
+html[data-theme="light"] .theme-mode-toggle .ballTrace {
+  fill: var(--color-primary-strong) !important;
+  stroke: #111111 !important;
+}
+
+html[data-theme="light"] .theme-mode-toggle svg .line {
+  fill: #111111 !important;
+}
+
+/* Repair order form: the Diagnostic Data textarea was inheriting a 100% height
+   rule from the form balancing pass. That made it break through the module in
+   dark mode. Keep the stage roomy, but make the textarea fit inside the border. */
+@media (min-width: 1041px) {
+  .repair-order-form-page .repair-order-form-module .device-form-section:nth-of-type(2) {
+    flex: 0 0 auto !important;
+    min-height: auto !important;
+    padding-bottom: 1.6rem !important;
+    overflow: visible !important;
+  }
+
+  .repair-order-form-page .repair-order-form-module .device-form-section:nth-of-type(2) .device-form-section__fields,
+  .repair-order-form-page .repair-order-form-module .device-form-section:nth-of-type(2) .record-form-field {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .repair-order-form-page .repair-order-form-module .device-form-section:nth-of-type(2) textarea {
+    display: block !important;
+    height: 10.5rem !important;
+    min-height: 10.5rem !important;
+    max-height: 16rem !important;
+    resize: vertical !important;
+  }
+}
+
+@media (max-width: 1040px) {
+  .repair-order-form-page .repair-order-form-module .device-form-section:nth-of-type(2) textarea {
+    height: 9.5rem !important;
+    min-height: 9.5rem !important;
+  }
+}
+
+
+/* Light mode placeholder contrast polish
+   Keeps dark mode untouched, but makes all archive/query placeholders readable in light mode. */
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: rgba(19, 19, 19, 0.58) !important;
+  opacity: 1 !important;
+}
+
+html[data-theme="light"] .registry-search input::placeholder,
+html[data-theme="light"] .search-input input::placeholder,
+html[data-theme="light"] .device-customer-search input::placeholder,
+html[data-theme="light"] .record-form-field input::placeholder,
+html[data-theme="light"] .record-form-field textarea::placeholder,
+html[data-theme="light"] .customer-form-field input::placeholder,
+html[data-theme="light"] .repair-order-form-page textarea::placeholder {
+  color: rgba(19, 19, 19, 0.62) !important;
+  opacity: 1 !important;
+}
+
+html[data-theme="light"] .registry-search__icon,
+html[data-theme="light"] .search-input__icon {
+  color: rgba(19, 19, 19, 0.72) !important;
+}
+
+html[data-theme="light"] .registry-search input,
+html[data-theme="light"] .search-input input,
+html[data-theme="light"] .device-customer-search input {
+  color: var(--color-text) !important;
+}
+
+/* Dashboard light-mode card hover contrast fix
+   Prevents dashboard cards from fading into white when hovering in light mode. */
+html[data-theme="light"] .dashboard-card:hover {
+  background-color: var(--color-background-deep) !important;
+  color: var(--color-text) !important;
+  border-color: var(--color-border-dark) !important;
+  box-shadow: var(--shadow-hard-primary) !important;
+}
+
+html[data-theme="light"] .dashboard-card:hover h2,
+html[data-theme="light"] .dashboard-card:hover p {
+  color: var(--color-text) !important;
+}
+
+html[data-theme="light"] .dashboard-card:hover .dashboard-card__icon {
+  background-color: var(--color-primary) !important;
+  color: var(--color-primary-dark) !important;
+  border-color: var(--color-border-dark) !important;
 }
