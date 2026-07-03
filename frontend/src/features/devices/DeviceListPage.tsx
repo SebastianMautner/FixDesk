@@ -1,276 +1,328 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { parseLinks } from "../../shared/api/httpClient";
-import { DataTable } from "../../shared/components/DataTable";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
-import { PageHeader } from "../../shared/components/PageHeader";
-import { SearchInput } from "../../shared/components/SearchInput";
+import { downloadTableExport, type ExportFileFormat } from "../../shared/utils/tableExport.ts";
 import type { Device } from "../../shared/types/Device";
 import { getDevices } from "./DeviceApi";
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGES = 100;
 
-const deviceColumns = [
-  {
-    header: "ID",
-    render: (device: Device) => device.id,
-  },
-  {
-    header: "Serial Number",
-    render: (device: Device) => device.serialNumber,
-  },
-  {
-    header: "Type",
-    render: (device: Device) => device.type,
-  },
-  {
-    header: "Brand",
-    render: (device: Device) => device.brand,
-  },
-  {
-    header: "Model",
-    render: (device: Device) => device.model,
-  },
-  {
-    header: "Customer ID",
-    render: (device: Device) => device.customerId,
-  },
-  {
-    header: "Action",
-    render: (device: Device) => <Link to={`/devices/${device.id}`}>View</Link>,
-  },
-];
+type DevicePagination = {
+  currentPage: number;
+  totalPages: number;
+  totalRecords: number;
+};
 
-function buildDevicesEndpoint(page: number) {
-  const offset = page * PAGE_SIZE;
+function buildDevicesEndpoint(
+  page: number,
+  searchQuery: string,
+  pageSize = PAGE_SIZE,
+) {
+  const offset = page * pageSize;
+  const params = new URLSearchParams({
+    page: String(page),
+    offset: String(offset),
+    size: String(pageSize),
+  });
+  const trimmedQuery = searchQuery.trim();
 
-  return `/devices?page=${page}&offset=${offset}&size=${PAGE_SIZE}`;
+  if (trimmedQuery !== "") {
+    params.set("query", trimmedQuery);
+  }
+
+  return `/devices?${params.toString()}`;
 }
 
-function getPageFromEndpoint(endpoint: string, fallbackPage: number) {
-  try {
-    const url = new URL(endpoint, window.location.origin);
-    const pageParam = url.searchParams.get("page");
+function getHeaderNumber(headers: Headers, name: string) {
+  const value = Number(headers.get(name));
 
-    if (pageParam !== null) {
-      const page = Number(pageParam);
+  return Number.isFinite(value) ? value : null;
+}
 
-      if (Number.isFinite(page) && page >= 0) {
-        return page;
-      }
+function getTotalRecords(headers: Headers, fallbackCount: number) {
+  const totalCount = getHeaderNumber(headers, "X-Total-Count");
+
+  if (totalCount !== null) {
+    return totalCount;
+  }
+
+  return fallbackCount;
+}
+
+function getTotalPages(headers: Headers, totalRecords: number, pageSize = PAGE_SIZE) {
+  const totalPages = getHeaderNumber(headers, "X-Total-Pages");
+
+  if (totalPages !== null) {
+    return Math.max(1, totalPages);
+  }
+
+  return Math.max(1, Math.ceil(totalRecords / pageSize));
+}
+
+function getCurrentPage(headers: Headers, fallbackPage: number) {
+  const currentPage = getHeaderNumber(headers, "X-Current-Page");
+
+  if (currentPage !== null && currentPage >= 0) {
+    return currentPage;
+  }
+
+  return fallbackPage;
+}
+
+function clampPage(page: number, totalPages: number) {
+  return Math.min(Math.max(page, 0), Math.max(totalPages - 1, 0));
+}
+
+function formatDeviceId(id: number) {
+  return `DEV-${String(id).padStart(3, "0")}`;
+}
+
+function formatCustomerId(id: number) {
+  return `CUST-${String(id).padStart(3, "0")}`;
+}
+
+function getVisibleRange(pagination: DevicePagination, rowCount: number) {
+  if (rowCount === 0 || pagination.totalRecords === 0) {
+    return "Showing 0 of 0 records";
+  }
+
+  const start = pagination.currentPage * PAGE_SIZE + 1;
+  const end = Math.min(start + rowCount - 1, pagination.totalRecords);
+
+  return `Showing ${start} - ${end} of ${pagination.totalRecords} records`;
+}
+
+function buildVisiblePages(currentPage: number, totalPages: number) {
+  if (totalPages <= 4) {
+    return Array.from({ length: totalPages }, (_, index) => index);
+  }
+
+  const pages = new Set<number>([0, totalPages - 1]);
+
+  for (let page = currentPage - 1; page <= currentPage + 1; page += 1) {
+    if (page >= 0 && page < totalPages) {
+      pages.add(page);
     }
-
-    const offset = Number(url.searchParams.get("offset"));
-    const size = Number(url.searchParams.get("size") ?? PAGE_SIZE);
-
-    if (Number.isFinite(offset) && offset >= 0 && Number.isFinite(size) && size > 0) {
-      return Math.floor(offset / size);
-    }
-
-    return fallbackPage;
-  } catch {
-    return fallbackPage;
-  }
-}
-
-function normalizeSearchQuery(searchQuery: string) {
-  return searchQuery.trim().toLowerCase();
-}
-
-function getExactIdSearch(searchQuery: string) {
-  const normalizedQuery = normalizeSearchQuery(searchQuery);
-  const match = /^(?:#|id:?)\s*(\d+)$/.exec(normalizedQuery);
-
-  if (match) {
-    return Number(match[1]);
   }
 
-  if (/^\d+$/.test(normalizedQuery)) {
-    return Number(normalizedQuery);
-  }
-
-  return null;
-}
-
-function getExactCustomerIdSearch(searchQuery: string) {
-  const normalizedQuery = normalizeSearchQuery(searchQuery);
-  const match = /^(?:customer|customerid|customer-id):?\s*(\d+)$/.exec(normalizedQuery);
-
-  return match ? Number(match[1]) : null;
-}
-
-function getDeviceSearchText(device: Device) {
-  return [
-    device.serialNumber,
-    device.type,
-    device.brand,
-    device.model,
-    device.notes,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-function matchesSearch(device: Device, searchQuery: string) {
-  const normalizedQuery = normalizeSearchQuery(searchQuery);
-
-  if (normalizedQuery === "") {
-    return true;
-  }
-
-  const exactId = getExactIdSearch(normalizedQuery);
-
-  if (exactId !== null) {
-    return device.id === exactId;
-  }
-
-  const exactCustomerId = getExactCustomerIdSearch(normalizedQuery);
-
-  if (exactCustomerId !== null) {
-    return device.customerId === exactCustomerId;
-  }
-
-  return getDeviceSearchText(device).includes(normalizedQuery);
+  return [...pages].sort((left, right) => left - right);
 }
 
 /**
- * Shows the device overview page with backend pagination and client-side search
- * over the currently displayed device page.
+ * Shows the device archive with backend-backed search and compact pagination.
  */
 export function DeviceListPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(0);
-  const [pageInput, setPageInput] = useState("1");
+  const [pageJumpValue, setPageJumpValue] = useState("1");
+  const [pagination, setPagination] = useState<DevicePagination>({
+    currentPage: 0,
+    totalPages: 1,
+    totalRecords: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nextDevicesUrl, setNextDevicesUrl] = useState<string | null>(null);
-  const [previousDevicesUrl, setPreviousDevicesUrl] = useState<string | null>(null);
 
-  const filteredDevices = devices.filter((device) =>
-    matchesSearch(device, searchQuery),
-  );
-
-  const loadDevices = useCallback(async (pageOrEndpoint: number | string = 0) => {
-    const fallbackPage = typeof pageOrEndpoint === "number" ? pageOrEndpoint : 0;
-    const endpoint = typeof pageOrEndpoint === "number"
-      ? buildDevicesEndpoint(pageOrEndpoint)
-      : pageOrEndpoint;
-    const requestedPage = getPageFromEndpoint(endpoint, fallbackPage);
-
+  const loadDevices = useCallback(async (page = 0) => {
     try {
       setError(null);
       setIsLoading(true);
 
-      const response = await getDevices(endpoint);
-      const links = parseLinks(response.headers.get("Link"));
+      const response = await getDevices(buildDevicesEndpoint(page, searchQuery));
+      const totalRecords = getTotalRecords(response.headers, response.data.length);
+      const totalPages = getTotalPages(response.headers, totalRecords);
+      const currentPage = clampPage(getCurrentPage(response.headers, page), totalPages);
 
       setDevices(response.data);
-      setCurrentPage(requestedPage);
-      setPageInput(String(requestedPage + 1));
-      setNextDevicesUrl(links.next ?? null);
-      setPreviousDevicesUrl(
-        links.prev ?? links.previous ?? (requestedPage > 0 ? buildDevicesEndpoint(requestedPage - 1) : null),
-      );
+      setPagination({
+        currentPage,
+        totalPages,
+        totalRecords,
+      });
+      setPageJumpValue(String(currentPage + 1));
     } catch {
       setError("The backend request failed. Check whether the API is running and reachable.");
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-
-  function handlePageJump(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const requestedPage = Number(pageInput);
-
-    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
-      setPageInput(String(currentPage + 1));
-      return;
-    }
-
-    void loadDevices(requestedPage - 1);
-  }
+  }, [searchQuery]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadDevices(0);
-    }, 0);
+    }, 250);
 
     return () => window.clearTimeout(timeoutId);
   }, [loadDevices]);
 
+  const visiblePages = useMemo(
+    () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
+    [pagination.currentPage, pagination.totalPages],
+  );
+  const visibleRange = getVisibleRange(pagination, devices.length);
+  const canGoPrevious = pagination.currentPage > 0 && !isLoading;
+  const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+
+
+  async function loadExportDevices() {
+    const exportedDevices: Device[] = [];
+    const exportedIds = new Set<number>();
+
+    for (let page = 0; page < MAX_EXPORT_PAGES; page += 1) {
+      const response = await getDevices(
+        buildDevicesEndpoint(page, searchQuery, EXPORT_PAGE_SIZE),
+      );
+      const totalRecords = getHeaderNumber(response.headers, "X-Total-Count");
+      const totalPages = getHeaderNumber(response.headers, "X-Total-Pages");
+      const newRecords = response.data.filter((device) => (
+        !exportedIds.has(device.id)
+      ));
+
+      newRecords.forEach((device) => exportedIds.add(device.id));
+      exportedDevices.push(...newRecords);
+
+      if (response.data.length === 0 || newRecords.length === 0) {
+        break;
+      }
+
+      if (totalRecords !== null && exportedDevices.length >= totalRecords) {
+        break;
+      }
+
+      if (totalPages !== null && page >= totalPages - 1) {
+        break;
+      }
+
+      if (totalRecords === null && totalPages === null && response.data.length < EXPORT_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    return exportedDevices;
+  }
+
+  async function handleExport(format: ExportFileFormat) {
+    try {
+      setError(null);
+      setIsExporting(true);
+
+      const exportedDevices = await loadExportDevices();
+
+      downloadTableExport<Device>({
+        filenameBase: "fixdesk-devices",
+        format,
+        rootElement: "devices",
+        rowElement: "device",
+        rows: exportedDevices,
+        columns: [
+          {
+            header: "ID",
+            xmlTag: "id",
+            value: (device) => formatDeviceId(device.id),
+          },
+          {
+            header: "Serial Number",
+            xmlTag: "serialNumber",
+            value: (device) => device.serialNumber,
+          },
+          {
+            header: "Type",
+            xmlTag: "type",
+            value: (device) => device.type,
+          },
+          {
+            header: "Brand",
+            xmlTag: "brand",
+            value: (device) => device.brand,
+          },
+          {
+            header: "Model",
+            xmlTag: "model",
+            value: (device) => device.model,
+          },
+          {
+            header: "Customer ID",
+            xmlTag: "customerId",
+            value: (device) => formatCustomerId(device.customerId),
+          },
+        ],
+      });
+    } catch {
+      setError("The device export failed. Check whether the backend API is still reachable.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  function handlePageJump() {
+    const requestedPage = Number(pageJumpValue);
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1) {
+      setPageJumpValue(String(pagination.currentPage + 1));
+      return;
+    }
+
+    void loadDevices(clampPage(requestedPage - 1, pagination.totalPages));
+  }
+
   return (
-    <section>
-      <PageHeader
-        title="Devices"
-        description="Overview of customer devices registered for repair."
-        action={{
-          label: "Add Device",
-          to: "/devices/new",
-        }}
-      />
+    <section className="registry-page registry-page--devices">
+      <header className="registry-header">
+        <div>
+          <p className="registry-header__eyebrow">
+            System Index: {pagination.totalRecords} Registered Devices
+          </p>
+          <h1>Module / Device Archive</h1>
+        </div>
 
-      <div className="toolbar">
-        <SearchInput
-          label="Search devices"
-          placeholder="Search current page, id:4, customer:3..."
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
+        <Link className="registry-primary-action" to="/devices/new">
+          <span aria-hidden="true">+</span>
+          Register Device
+        </Link>
+      </header>
 
-        <div className="pagination-controls" aria-label="Device pagination">
+      <div className="registry-toolbar">
+        <label className="registry-search" htmlFor="device-registry-search">
+          <span className="registry-search__label">Search devices</span>
+          <span className="registry-search__icon" aria-hidden="true">⌕</span>
+          <input
+            id="device-registry-search"
+            type="search"
+            placeholder="QUERY: ID, SERIAL, TYPE, BRAND, MODEL, OR CUSTOMER..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+          />
+        </label>
+
+        <div className="registry-toolbar__actions registry-export-actions">
           <button
-            className="button-link pagination-controls__button"
+            className="registry-secondary-action"
             type="button"
-            onClick={() => loadDevices(0)}
-            disabled={currentPage === 0 || isLoading}
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("csv");
+            }}
           >
-            First
+            <span aria-hidden="true">⇩</span>
+            CSV
           </button>
 
           <button
-            className="button-link pagination-controls__button"
+            className="registry-secondary-action"
             type="button"
-            onClick={() => previousDevicesUrl && loadDevices(previousDevicesUrl)}
-            disabled={!previousDevicesUrl || isLoading}
+            disabled={isExporting || isLoading || pagination.totalRecords === 0}
+            onClick={() => {
+              void handleExport("xml");
+            }}
           >
-            Previous
-          </button>
-
-          <span className="pagination-controls__label">Page {currentPage + 1}</span>
-
-          <form className="pagination-controls__jump" onSubmit={handlePageJump}>
-            <label htmlFor="devices-page-jump">Go to page</label>
-            <input
-              id="devices-page-jump"
-              min="1"
-              type="number"
-              value={pageInput}
-              onChange={(event) => setPageInput(event.target.value)}
-              disabled={isLoading}
-            />
-            <button
-              className="button-link pagination-controls__button pagination-controls__button--compact"
-              type="submit"
-              disabled={isLoading}
-            >
-              Go
-            </button>
-          </form>
-
-          <button
-            className="button-link pagination-controls__button"
-            type="button"
-            onClick={() => nextDevicesUrl && loadDevices(nextDevicesUrl)}
-            disabled={!nextDevicesUrl || isLoading}
-          >
-            Next
+            <span aria-hidden="true">⇩</span>
+            XML
           </button>
         </div>
       </div>
@@ -278,7 +330,7 @@ export function DeviceListPage() {
       {isLoading && (
         <LoadingState
           title="Loading devices"
-          description="Fetching registered devices from the backend."
+          description="Fetching device records from the backend."
         />
       )}
 
@@ -286,18 +338,115 @@ export function DeviceListPage() {
         <ErrorState title="Devices could not be loaded" description={error} />
       )}
 
-      {!isLoading && !error && filteredDevices.length > 0 && (
-        <DataTable
-          columns={deviceColumns}
-          rows={filteredDevices}
-          getRowKey={(device) => device.id}
-        />
+      {!isLoading && !error && devices.length > 0 && (
+        <div className="registry-table-shell">
+          <div className="registry-table-scroll">
+            <table className="registry-table registry-table--devices">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Serial Number</th>
+                  <th>Type</th>
+                  <th>Brand</th>
+                  <th>Model</th>
+                  <th>Customer ID</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {devices.map((device) => (
+                  <tr key={device.id}>
+                    <td>{formatDeviceId(device.id)}</td>
+                    <td className="registry-table__mono">{device.serialNumber}</td>
+                    <td>
+                      <span className="registry-type-badge">{device.type}</span>
+                    </td>
+                    <td className="registry-table__strong">{device.brand}</td>
+                    <td>{device.model}</td>
+                    <td className="registry-table__mono">{formatCustomerId(device.customerId)}</td>
+                    <td>
+                      <Link className="registry-action-link" to={`/devices/${device.id}`}>
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <footer className="registry-pagination">
+            <span>{visibleRange}</span>
+
+            <div className="registry-pagination__controls">
+              <button
+                className="registry-page-button"
+                type="button"
+                disabled={!canGoPrevious}
+                onClick={() => loadDevices(pagination.currentPage - 1)}
+                aria-label="Previous device page"
+              >
+                ‹
+              </button>
+
+              {visiblePages.map((page, index) => {
+                const previousPage = visiblePages[index - 1];
+                const shouldShowGap = previousPage !== undefined && page - previousPage > 1;
+
+                return (
+                  <span className="registry-page-button-group" key={page}>
+                    {shouldShowGap && <span className="registry-pagination__ellipsis">...</span>}
+                    <button
+                      className="registry-page-button"
+                      type="button"
+                      disabled={isLoading || page === pagination.currentPage}
+                      aria-current={page === pagination.currentPage ? "page" : undefined}
+                      onClick={() => loadDevices(page)}
+                    >
+                      {page + 1}
+                    </button>
+                  </span>
+                );
+              })}
+
+              <button
+                className="registry-page-button"
+                type="button"
+                disabled={!canGoNext}
+                onClick={() => loadDevices(pagination.currentPage + 1)}
+                aria-label="Next device page"
+              >
+                ›
+              </button>
+
+              <form
+                className="registry-page-jump"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handlePageJump();
+                }}
+              >
+                <label htmlFor="devices-page-jump">Go to:</label>
+                <input
+                  id="devices-page-jump"
+                  type="number"
+                  min="1"
+                  max={pagination.totalPages}
+                  value={pageJumpValue}
+                  disabled={isLoading}
+                  onChange={(event) => setPageJumpValue(event.target.value)}
+                />
+              </form>
+            </div>
+          </footer>
+        </div>
       )}
 
-      {!isLoading && !error && filteredDevices.length === 0 && (
+      {!isLoading && !error && devices.length === 0 && (
         <EmptyState
           title="No devices found"
-          description="Adjust your search, switch pages, or create a new device record. Use id:4 or customer:3 for exact ID searches."
+          description="Adjust your search or register a new device. Use id:4 or customer:3 for exact ID searches."
         />
       )}
     </section>
