@@ -155,7 +155,7 @@ export function CustomerDetailPage() {
       <section className="customer-record-page customer-record-page--state">
         <LoadingState
           title="Loading customer record"
-          description="Fetching subject identity and linked assets from the backend."
+          description="Fetching identity and linked assets from the backend."
         />
       </section>
     );
@@ -213,7 +213,7 @@ export function CustomerDetailPage() {
         <aside className="customer-record-sidebar" aria-label="Customer identity and communication details">
           <section className="record-module record-module--identity">
             <span className="record-module__corner" aria-hidden="true">◌</span>
-            <h2>Subject Identity</h2>
+            <h2>Identity</h2>
 
             <div className="record-field-stack">
               <div className="record-field">
@@ -222,7 +222,7 @@ export function CustomerDetailPage() {
               </div>
 
               <div className="record-field">
-                <span className="record-field__label">Subject ID</span>
+                <span className="record-field__label">ID</span>
                 <code>{formatSubjectCode(customer)}</code>
               </div>
 
@@ -242,13 +242,13 @@ export function CustomerDetailPage() {
           </section>
 
           <section className="record-module record-module--communication">
-            <h2>Communication Channel</h2>
+            <h2>Communication</h2>
 
             <div className="communication-list">
               <a className="communication-item" href={`mailto:${customer.email}`}>
                 <span className="communication-item__icon" aria-hidden="true">@</span>
                 <span>
-                  <span className="record-field__label">Secure Email</span>
+                  <span className="record-field__label">Email</span>
                   <strong>{customer.email}</strong>
                 </span>
               </a>
@@ -256,7 +256,7 @@ export function CustomerDetailPage() {
               <a className="communication-item" href={`tel:${customer.phone}`}>
                 <span className="communication-item__icon" aria-hidden="true">☎</span>
                 <span>
-                  <span className="record-field__label">Secure Phone Line</span>
+                  <span className="record-field__label">Phone Line</span>
                   <strong>{customer.phone}</strong>
                 </span>
               </a>

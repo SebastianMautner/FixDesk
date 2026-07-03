@@ -291,7 +291,7 @@ export function DashboardPage() {
           <strong>{getSystemStateText(backendConnectionState)}</strong>
 
           <div className="dashboard-diagnostics__bottomline">
-            <span>v2.4.0-stable</span>
+            <span>v2.5.0-stable</span>
             <span>LATENCY: {formatLatency(backendLatencyMs)}</span>
           </div>
         </div>
