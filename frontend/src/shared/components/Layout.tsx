@@ -16,7 +16,7 @@ export function Layout() {
             <div className="brand" aria-label="FixDesk Repair Shop Manager">
               <img
                 className="brand__logo"
-                src="/fixdesk-logo.png"
+                src="/fixdesk-logo.svg"
                 alt="FixDesk logo"
               />
 
