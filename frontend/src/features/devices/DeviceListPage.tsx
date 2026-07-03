@@ -7,6 +7,7 @@ import { LoadingState } from "../../shared/components/LoadingState";
 import { downloadTableExport, type ExportFileFormat } from "../../shared/utils/tableExport.ts";
 import type { Device } from "../../shared/types/Device";
 import { getDevices } from "./DeviceApi";
+import { parseLinks } from "../../shared/api/httpClient.tsx";
 
 const PAGE_SIZE = 20;
 const EXPORT_PAGE_SIZE = 100;
@@ -64,7 +65,7 @@ function getTotalPages(headers: Headers, totalRecords: number, pageSize = PAGE_S
   return Math.max(1, Math.ceil(totalRecords / pageSize));
 }
 
-function getCurrentPage(headers: Headers, fallbackPage: number) {
+function getCurrentPage(headers: Headers, fallbackPage = 0) {
   const currentPage = getHeaderNumber(headers, "X-Current-Page");
 
   if (currentPage !== null && currentPage >= 0) {
@@ -113,6 +114,15 @@ function buildVisiblePages(currentPage: number, totalPages: number) {
   return [...pages].sort((left, right) => left - right);
 }
 
+function scrollToRegistryTop() {
+  window.requestAnimationFrame(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  });
+}
+
 /**
  * Shows the device archive with backend-backed search and compact pagination.
  */
@@ -128,18 +138,21 @@ export function DeviceListPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pageLinks, setPageLinks] = useState<Record<string, string>>({});
 
-  const loadDevices = useCallback(async (page = 0) => {
+  const loadDevices = useCallback(async (endpoint: string) => {
     try {
       setError(null);
       setIsLoading(true);
 
-      const response = await getDevices(buildDevicesEndpoint(page, searchQuery));
+      const response = await getDevices(endpoint);
+      const links = parseLinks(response.headers.get("Link"));
       const totalRecords = getTotalRecords(response.headers, response.data.length);
       const totalPages = getTotalPages(response.headers, totalRecords);
-      const currentPage = clampPage(getCurrentPage(response.headers, page), totalPages);
+      const currentPage = clampPage(getCurrentPage(response.headers), totalPages);
 
       setDevices(response.data);
+      setPageLinks(links);
       setPagination({
         currentPage,
         totalPages,
@@ -151,23 +164,28 @@ export function DeviceListPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery]);
+  }, []);
+
+  const loadPage = useCallback(
+    (page: number) => loadDevices(buildDevicesEndpoint(page, searchQuery)),
+    [loadDevices, searchQuery],
+  );
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadDevices(0);
+      void loadPage(0);
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [loadDevices]);
+  }, [loadPage]);
 
   const visiblePages = useMemo(
     () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
     [pagination.currentPage, pagination.totalPages],
   );
   const visibleRange = getVisibleRange(pagination, devices.length);
-  const canGoPrevious = pagination.currentPage > 0 && !isLoading;
-  const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+  const canGoPrevious = !!pageLinks.prev && !isLoading;
+  const canGoNext = !!pageLinks.next && !isLoading;
 
 
   async function loadExportDevices() {
@@ -260,6 +278,16 @@ export function DeviceListPage() {
     }
   }
 
+  async function loadDevicePageWithScroll(endpoint: string) {
+    await loadDevices(endpoint);
+    scrollToRegistryTop();
+  }
+
+  async function loadPageWithScroll(page: number) {
+    await loadPage(page);
+    scrollToRegistryTop();
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -268,7 +296,7 @@ export function DeviceListPage() {
       return;
     }
 
-    void loadDevices(clampPage(requestedPage - 1, pagination.totalPages));
+    void loadPageWithScroll(clampPage(requestedPage - 1, pagination.totalPages));
   }
 
   return (
@@ -384,7 +412,11 @@ export function DeviceListPage() {
                 className="registry-page-button"
                 type="button"
                 disabled={!canGoPrevious}
-                onClick={() => loadDevices(pagination.currentPage - 1)}
+                onClick={() => {
+                  if (pageLinks.prev) {
+                    void loadDevicePageWithScroll(pageLinks.prev);
+                  }
+                }}
                 aria-label="Previous device page"
               >
                 ‹
@@ -402,7 +434,9 @@ export function DeviceListPage() {
                       type="button"
                       disabled={isLoading || page === pagination.currentPage}
                       aria-current={page === pagination.currentPage ? "page" : undefined}
-                      onClick={() => loadDevices(page)}
+                      onClick={() => {
+                        void loadPageWithScroll(page);
+                      }}
                     >
                       {page + 1}
                     </button>
@@ -414,7 +448,11 @@ export function DeviceListPage() {
                 className="registry-page-button"
                 type="button"
                 disabled={!canGoNext}
-                onClick={() => loadDevices(pagination.currentPage + 1)}
+                onClick={() => {
+                  if (pageLinks.next) {
+                    void loadDevicePageWithScroll(pageLinks.next);
+                  }
+                }}
                 aria-label="Next device page"
               >
                 ›

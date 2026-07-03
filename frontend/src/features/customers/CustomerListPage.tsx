@@ -7,6 +7,7 @@ import { LoadingState } from "../../shared/components/LoadingState";
 import { downloadTableExport, type ExportFileFormat } from "../../shared/utils/tableExport.ts";
 import type { Customer } from "../../shared/types/Customer";
 import { getCustomers } from "./CustomerApi";
+import { parseLinks } from "../../shared/api/httpClient.tsx";
 
 const PAGE_SIZE = 20;
 const EXPORT_PAGE_SIZE = 100;
@@ -64,7 +65,7 @@ function getTotalPages(headers: Headers, totalRecords: number, pageSize = PAGE_S
   return Math.max(1, Math.ceil(totalRecords / pageSize));
 }
 
-function getCurrentPage(headers: Headers, fallbackPage: number) {
+function getCurrentPage(headers: Headers, fallbackPage = 0) {
   const currentPage = getHeaderNumber(headers, "X-Current-Page");
 
   if (currentPage !== null && currentPage >= 0) {
@@ -109,6 +110,15 @@ function buildVisiblePages(currentPage: number, totalPages: number) {
   return [...pages].sort((left, right) => left - right);
 }
 
+function scrollToRegistryTop() {
+  window.requestAnimationFrame(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  });
+}
+
 /**
  * Shows the customer registry with backend-backed search and compact pagination.
  */
@@ -124,18 +134,21 @@ export function CustomerListPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pageLinks, setPageLinks] = useState<Record<string, string>>({});
 
-  const loadCustomers = useCallback(async (page = 0) => {
+  const loadCustomers = useCallback(async (endpoint: string) => {
     try {
       setError(null);
       setIsLoading(true);
 
-      const response = await getCustomers(buildCustomersEndpoint(page, searchQuery));
+      const response = await getCustomers(endpoint);
+      const links = parseLinks(response.headers.get("Link"));
       const totalRecords = getTotalRecords(response.headers, response.data.length);
       const totalPages = getTotalPages(response.headers, totalRecords);
-      const currentPage = clampPage(getCurrentPage(response.headers, page), totalPages);
+      const currentPage = clampPage(getCurrentPage(response.headers), totalPages);
 
       setCustomers(response.data);
+      setPageLinks(links);
       setPagination({
         currentPage,
         totalPages,
@@ -147,23 +160,28 @@ export function CustomerListPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery]);
+  }, []);
+
+  const loadPage = useCallback(
+    (page: number) => loadCustomers(buildCustomersEndpoint(page, searchQuery)),
+    [loadCustomers, searchQuery],
+  );
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadCustomers(0);
+      void loadPage(0);
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [loadCustomers]);
+  }, [loadPage]);
 
   const visiblePages = useMemo(
     () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
     [pagination.currentPage, pagination.totalPages],
   );
   const visibleRange = getVisibleRange(pagination, customers.length);
-  const canGoPrevious = pagination.currentPage > 0 && !isLoading;
-  const canGoNext = pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+  const canGoPrevious = !!pageLinks.prev && !isLoading;
+  const canGoNext = !!pageLinks.next && !isLoading;
 
 
   async function loadExportCustomers() {
@@ -251,6 +269,16 @@ export function CustomerListPage() {
     }
   }
 
+  async function loadCustomerPageWithScroll(endpoint: string) {
+    await loadCustomers(endpoint);
+    scrollToRegistryTop();
+  }
+
+  async function loadPageWithScroll(page: number) {
+    await loadPage(page);
+    scrollToRegistryTop();
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -259,7 +287,7 @@ export function CustomerListPage() {
       return;
     }
 
-    void loadCustomers(clampPage(requestedPage - 1, pagination.totalPages));
+    void loadPageWithScroll(clampPage(requestedPage - 1, pagination.totalPages));
   }
 
   return (
@@ -369,7 +397,11 @@ export function CustomerListPage() {
                 className="registry-page-button"
                 type="button"
                 disabled={!canGoPrevious}
-                onClick={() => loadCustomers(pagination.currentPage - 1)}
+                onClick={() => {
+                  if (pageLinks.prev) {
+                    void loadCustomerPageWithScroll(pageLinks.prev);
+                  }
+                }}
                 aria-label="Previous customer page"
               >
                 ‹
@@ -387,7 +419,9 @@ export function CustomerListPage() {
                       type="button"
                       disabled={isLoading || page === pagination.currentPage}
                       aria-current={page === pagination.currentPage ? "page" : undefined}
-                      onClick={() => loadCustomers(page)}
+                      onClick={() => {
+                        void loadPageWithScroll(page);
+                      }}
                     >
                       {page + 1}
                     </button>
@@ -399,7 +433,11 @@ export function CustomerListPage() {
                 className="registry-page-button"
                 type="button"
                 disabled={!canGoNext}
-                onClick={() => loadCustomers(pagination.currentPage + 1)}
+                onClick={() => {
+                  if (pageLinks.next) {
+                    void loadCustomerPageWithScroll(pageLinks.next);
+                  }
+                }}
                 aria-label="Next customer page"
               >
                 ›
