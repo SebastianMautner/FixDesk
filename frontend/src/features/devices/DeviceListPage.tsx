@@ -114,6 +114,15 @@ function buildVisiblePages(currentPage: number, totalPages: number) {
   return [...pages].sort((left, right) => left - right);
 }
 
+function scrollToRegistryTop() {
+  window.requestAnimationFrame(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  });
+}
+
 /**
  * Shows the device archive with backend-backed search and compact pagination.
  */
@@ -155,7 +164,12 @@ export function DeviceListPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery]);
+  }, []);
+
+  const loadPage = useCallback(
+    (page: number) => loadDevices(buildDevicesEndpoint(page, searchQuery)),
+    [loadDevices, searchQuery],
+  );
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -163,7 +177,7 @@ export function DeviceListPage() {
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [loadDevices]);
+  }, [loadPage]);
 
   const visiblePages = useMemo(
     () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
@@ -264,6 +278,16 @@ export function DeviceListPage() {
     }
   }
 
+  async function loadDevicePageWithScroll(endpoint: string) {
+    await loadDevices(endpoint);
+    scrollToRegistryTop();
+  }
+
+  async function loadPageWithScroll(page: number) {
+    await loadPage(page);
+    scrollToRegistryTop();
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -272,11 +296,7 @@ export function DeviceListPage() {
       return;
     }
 
-    void loadPage(clampPage(requestedPage - 1, pagination.totalPages));
-  }
-
-  function loadPage(page: number) {
-    return loadDevices(buildDevicesEndpoint(page, searchQuery));
+    void loadPageWithScroll(clampPage(requestedPage - 1, pagination.totalPages));
   }
 
   return (
@@ -393,9 +413,9 @@ export function DeviceListPage() {
                 type="button"
                 disabled={!canGoPrevious}
                 onClick={() => {
-                    if (pageLinks.prev) {
-                        void loadDevices(pageLinks.prev);
-                    }
+                  if (pageLinks.prev) {
+                    void loadDevicePageWithScroll(pageLinks.prev);
+                  }
                 }}
                 aria-label="Previous device page"
               >
@@ -414,7 +434,9 @@ export function DeviceListPage() {
                       type="button"
                       disabled={isLoading || page === pagination.currentPage}
                       aria-current={page === pagination.currentPage ? "page" : undefined}
-                      onClick={() => loadPage(page)}
+                      onClick={() => {
+                        void loadPageWithScroll(page);
+                      }}
                     >
                       {page + 1}
                     </button>
@@ -427,9 +449,9 @@ export function DeviceListPage() {
                 type="button"
                 disabled={!canGoNext}
                 onClick={() => {
-                    if (pageLinks.next) {
-                        void loadDevices(pageLinks.next);
-                    }
+                  if (pageLinks.next) {
+                    void loadDevicePageWithScroll(pageLinks.next);
+                  }
                 }}
                 aria-label="Next device page"
               >

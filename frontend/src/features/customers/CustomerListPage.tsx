@@ -110,6 +110,15 @@ function buildVisiblePages(currentPage: number, totalPages: number) {
   return [...pages].sort((left, right) => left - right);
 }
 
+function scrollToRegistryTop() {
+  window.requestAnimationFrame(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  });
+}
+
 /**
  * Shows the customer registry with backend-backed search and compact pagination.
  */
@@ -151,7 +160,12 @@ export function CustomerListPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery]);
+  }, []);
+
+  const loadPage = useCallback(
+    (page: number) => loadCustomers(buildCustomersEndpoint(page, searchQuery)),
+    [loadCustomers, searchQuery],
+  );
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -159,7 +173,7 @@ export function CustomerListPage() {
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [loadCustomers]);
+  }, [loadPage]);
 
   const visiblePages = useMemo(
     () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
@@ -205,10 +219,6 @@ export function CustomerListPage() {
     }
 
     return exportedCustomers;
-  }
-
-  function loadPage(page: number) {
-    return loadCustomers(buildCustomersEndpoint(page, searchQuery));
   }
 
   async function handleExport(format: ExportFileFormat) {
@@ -259,6 +269,16 @@ export function CustomerListPage() {
     }
   }
 
+  async function loadCustomerPageWithScroll(endpoint: string) {
+    await loadCustomers(endpoint);
+    scrollToRegistryTop();
+  }
+
+  async function loadPageWithScroll(page: number) {
+    await loadPage(page);
+    scrollToRegistryTop();
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -267,7 +287,7 @@ export function CustomerListPage() {
       return;
     }
 
-    void loadPage(clampPage(requestedPage - 1, pagination.totalPages));
+    void loadPageWithScroll(clampPage(requestedPage - 1, pagination.totalPages));
   }
 
   return (
@@ -378,9 +398,9 @@ export function CustomerListPage() {
                 type="button"
                 disabled={!canGoPrevious}
                 onClick={() => {
-                    if (pageLinks.prev) {
-                        void loadCustomers(pageLinks.prev);
-                    }
+                  if (pageLinks.prev) {
+                    void loadCustomerPageWithScroll(pageLinks.prev);
+                  }
                 }}
                 aria-label="Previous customer page"
               >
@@ -399,7 +419,9 @@ export function CustomerListPage() {
                       type="button"
                       disabled={isLoading || page === pagination.currentPage}
                       aria-current={page === pagination.currentPage ? "page" : undefined}
-                      onClick={() => loadPage(page)}
+                      onClick={() => {
+                        void loadPageWithScroll(page);
+                      }}
                     >
                       {page + 1}
                     </button>
@@ -412,9 +434,9 @@ export function CustomerListPage() {
                 type="button"
                 disabled={!canGoNext}
                 onClick={() => {
-                    if (pageLinks.next) {
-                        void loadCustomers(pageLinks.next);
-                    }
+                  if (pageLinks.next) {
+                    void loadCustomerPageWithScroll(pageLinks.next);
+                  }
                 }}
                 aria-label="Next customer page"
               >
