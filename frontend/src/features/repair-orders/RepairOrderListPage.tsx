@@ -11,6 +11,7 @@ import {
 } from "../../shared/utils/tableExport.ts";
 import { OrderStatus, type RepairOrder } from "../../shared/types";
 import { getOrders } from "./RepairOrderApi";
+import { parseLinks } from "../../shared/api/httpClient.tsx";
 
 const PAGE_SIZE = 20;
 const EXPORT_PAGE_SIZE = 100;
@@ -123,7 +124,7 @@ function getTotalPages(
   return Math.max(1, Math.ceil(totalRecords / pageSize));
 }
 
-function getCurrentPage(headers: Headers, fallbackPage: number) {
+function getCurrentPage(headers: Headers, fallbackPage = 0) {
   const currentPage = getHeaderNumber(headers, "X-Current-Page");
 
   if (currentPage !== null && currentPage >= 0) {
@@ -216,6 +217,15 @@ function buildVisiblePages(currentPage: number, totalPages: number) {
   return [...pages].sort((left, right) => left - right);
 }
 
+function scrollToRegistryTop() {
+  window.requestAnimationFrame(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  });
+}
+
 /**
  * Shows the repair order service queue with backend-backed search, status
  * filtering, status totals, and compact archive pagination.
@@ -237,51 +247,63 @@ export function RepairOrderListPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [isLoadingStatusCounts, setIsLoadingStatusCounts] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pageLinks, setPageLinks] = useState<Record<string, string>>({});
 
-  const loadRepairOrderStatusCounts = useCallback(async () => {
-    try {
-      setIsLoadingStatusCounts(true);
+  const loadRepairOrderStatusCounts = useCallback(
+    async (isCurrent: () => boolean) => {
+      try {
+        const loadedCounts: Partial<Record<OrderStatus, number>> = {};
 
-      const loadedCounts: Partial<Record<OrderStatus, number>> = {};
+        await Promise.all(
+          repairOrderStatusCards.map(async ({ status }) => {
+            const response = await getOrders(buildStatusCountEndpoint(status));
+            loadedCounts[status] = getTotalRecords(
+              response.headers,
+              response.data.length,
+            );
+          }),
+        );
 
-      await Promise.all(
-        repairOrderStatusCards.map(async ({ status }) => {
-          const response = await getOrders(buildStatusCountEndpoint(status));
-          loadedCounts[status] = getTotalRecords(
-            response.headers,
-            response.data.length,
-          );
-        }),
-      );
+        if (!isCurrent()) {
+          return;
+        }
 
-      setStatusCounts(loadedCounts);
-    } catch {
-      setStatusCounts({});
-    } finally {
-      setIsLoadingStatusCounts(false);
-    }
-  }, []);
+        setStatusCounts(loadedCounts);
+      } catch {
+        if (!isCurrent()) {
+          return;
+        }
+
+        setStatusCounts({});
+      } finally {
+        if (isCurrent()) {
+          setIsLoadingStatusCounts(false);
+        }
+      }
+    },
+    [],
+  );
 
   const loadRepairOrders = useCallback(
-    async (page = 0) => {
+    async (endpoint: string) => {
       try {
         setError(null);
         setIsLoading(true);
 
-        const response = await getOrders(
-          buildRepairOrdersEndpoint(page, searchQuery, statusFilter),
-        );
+        const response = await getOrders(endpoint);
+        const links = parseLinks(response.headers.get("Link"));
         const totalRecords = getTotalRecords(
           response.headers,
           response.data.length,
         );
         const totalPages = getTotalPages(response.headers, totalRecords);
         const currentPage = clampPage(
-          getCurrentPage(response.headers, page),
+          getCurrentPage(response.headers),
           totalPages,
         );
 
         setRepairOrders(response.data);
+        setPageLinks(links);
         setPagination({
           currentPage,
           totalPages,
@@ -296,29 +318,45 @@ export function RepairOrderListPage() {
         setIsLoading(false);
       }
     },
-    [searchQuery, statusFilter],
+    [],
+  );
+
+  const loadPage = useCallback(
+    (page: number) =>
+      loadRepairOrders(
+        buildRepairOrdersEndpoint(page, searchQuery, statusFilter),
+      ),
+    [loadRepairOrders, searchQuery, statusFilter],
   );
 
   useEffect(() => {
-    void loadRepairOrderStatusCounts();
+    let isCurrent = true;
+
+    const timeoutId = window.setTimeout(() => {
+      void loadRepairOrderStatusCounts(() => isCurrent);
+    }, 0);
+
+    return () => {
+      isCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
   }, [loadRepairOrderStatusCounts]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadRepairOrders(0);
+      void loadPage(0);
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [loadRepairOrders]);
+  }, [loadPage]);
 
   const visiblePages = useMemo(
     () => buildVisiblePages(pagination.currentPage, pagination.totalPages),
     [pagination.currentPage, pagination.totalPages],
   );
   const visibleRange = getVisibleRange(pagination, repairOrders.length);
-  const canGoPrevious = pagination.currentPage > 0 && !isLoading;
-  const canGoNext =
-    pagination.currentPage < pagination.totalPages - 1 && !isLoading;
+  const canGoPrevious = !!pageLinks.prev && !isLoading;
+  const canGoNext = !!pageLinks.next && !isLoading;
 
   async function loadExportRepairOrders() {
     const exportedRepairOrders: RepairOrder[] = [];
@@ -422,6 +460,16 @@ export function RepairOrderListPage() {
     }
   }
 
+  async function loadRepairOrderPageWithScroll(endpoint: string) {
+    await loadRepairOrders(endpoint);
+    scrollToRegistryTop();
+  }
+
+  async function loadPageWithScroll(page: number) {
+    await loadPage(page);
+    scrollToRegistryTop();
+  }
+
   function handlePageJump() {
     const requestedPage = Number(pageJumpValue);
 
@@ -430,7 +478,7 @@ export function RepairOrderListPage() {
       return;
     }
 
-    void loadRepairOrders(clampPage(requestedPage - 1, pagination.totalPages));
+    void loadPageWithScroll(clampPage(requestedPage - 1, pagination.totalPages));
   }
 
   function handleStatusCardClick(status: OrderStatus) {
@@ -618,7 +666,11 @@ export function RepairOrderListPage() {
                 className="registry-page-button"
                 type="button"
                 disabled={!canGoPrevious}
-                onClick={() => loadRepairOrders(pagination.currentPage - 1)}
+                onClick={() => {
+                  if (pageLinks.prev) {
+                    void loadRepairOrderPageWithScroll(pageLinks.prev);
+                  }
+                }}
                 aria-label="Previous repair order page"
               >
                 ‹
@@ -641,7 +693,9 @@ export function RepairOrderListPage() {
                       aria-current={
                         page === pagination.currentPage ? "page" : undefined
                       }
-                      onClick={() => loadRepairOrders(page)}
+                      onClick={() => {
+                        void loadPageWithScroll(page);
+                      }}
                     >
                       {page + 1}
                     </button>
@@ -653,7 +707,11 @@ export function RepairOrderListPage() {
                 className="registry-page-button"
                 type="button"
                 disabled={!canGoNext}
-                onClick={() => loadRepairOrders(pagination.currentPage + 1)}
+                onClick={() => {
+                  if (pageLinks.next) {
+                    void loadRepairOrderPageWithScroll(pageLinks.next);
+                  }
+                }}
                 aria-label="Next repair order page"
               >
                 ›
