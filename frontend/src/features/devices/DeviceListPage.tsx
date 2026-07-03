@@ -277,7 +277,7 @@ export function DeviceListPage() {
 
   function loadPage(page: number) {
     return loadDevices(buildDevicesEndpoint(page, searchQuery));
-}
+  }
 
   return (
     <section className="registry-page registry-page--devices">
