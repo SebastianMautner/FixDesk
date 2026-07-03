@@ -6823,3 +6823,378 @@ body[data-theme="light"] .registry-secondary-action:disabled:hover {
     width: 100%;
   }
 }
+
+/* Detail page scroll containment
+   Keeps customer Linked Assets and device Maintenance Log from expanding forever
+   when a customer/device has many linked records. The module header stays visible
+   while the table body scrolls inside the bordered record box. */
+.customer-record-page .record-module--assets,
+.device-record-page .device-maintenance-module {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.customer-record-page .record-module--assets {
+  max-height: clamp(28rem, 68vh, 46rem) !important;
+}
+
+.device-record-page .device-maintenance-module {
+  max-height: clamp(24rem, 58vh, 36rem) !important;
+}
+
+.customer-record-page .record-module--assets .linked-assets-table-scroll,
+.device-record-page .device-maintenance-module .linked-assets-table-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-primary) var(--color-surface-low);
+}
+
+.customer-record-page .record-module--assets .linked-assets-table-scroll::-webkit-scrollbar,
+.device-record-page .device-maintenance-module .linked-assets-table-scroll::-webkit-scrollbar {
+  width: 0.65rem;
+  height: 0.65rem;
+}
+
+.customer-record-page .record-module--assets .linked-assets-table-scroll::-webkit-scrollbar-track,
+.device-record-page .device-maintenance-module .linked-assets-table-scroll::-webkit-scrollbar-track {
+  background: var(--color-surface-low);
+}
+
+.customer-record-page .record-module--assets .linked-assets-table-scroll::-webkit-scrollbar-thumb,
+.device-record-page .device-maintenance-module .linked-assets-table-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-surface-low);
+  background: var(--color-primary);
+}
+
+.customer-record-page .record-module--assets .linked-assets-table thead th,
+.device-record-page .device-maintenance-module .linked-assets-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.customer-record-page .record-module--assets .linked-assets-empty,
+.device-record-page .device-maintenance-module .linked-assets-empty {
+  flex: 1 1 auto !important;
+  min-height: 12rem;
+}
+
+@media (max-width: 900px) {
+  .customer-record-page .record-module--assets,
+  .device-record-page .device-maintenance-module {
+    max-height: none !important;
+  }
+}
+
+/* Device detail maintenance log containment
+   Customer Linked Assets already behaves correctly. This override only tightens
+   the Device Detail maintenance table so it scrolls after roughly two entries
+   instead of expanding the whole record module. */
+.device-record-page .device-maintenance-module {
+  max-height: none !important;
+}
+
+.device-record-page .device-maintenance-module .linked-assets-table-scroll {
+  flex: 0 1 auto !important;
+  max-height: clamp(18rem, 34vh, 22rem) !important;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+}
+
+@media (max-width: 900px) {
+  .device-record-page .device-maintenance-module .linked-assets-table-scroll {
+    max-height: none !important;
+  }
+}
+
+/* Device detail maintenance log final compact scroll
+   Keep the Device Detail maintenance table to about two visible rows.
+   The header remains visible and every additional repair order scrolls inside
+   the table viewport instead of making the whole module grow. */
+.device-record-page .device-maintenance-module .linked-assets-table-scroll {
+  max-height: 14.5rem !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+}
+
+.device-record-page .device-maintenance-module .linked-assets-table {
+  margin-bottom: 0 !important;
+}
+
+@media (max-width: 900px) {
+  .device-record-page .device-maintenance-module .linked-assets-table-scroll {
+    max-height: none !important;
+  }
+}
+
+/* Customer detail scroll polish
+   The linked assets table was using a sticky table header inside a padded scroll
+   container. In Chromium this can let scrolled rows peek above/behind the header.
+   For this detail table we keep the module scrollable, but let the table header
+   scroll normally so the viewport never shows overlapping rows. The left
+   communication module also stretches to align with the linked-assets module. */
+.customer-record-page .record-module--assets .linked-assets-table thead th {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+}
+
+.customer-record-page .customer-record-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  align-self: stretch !important;
+  min-height: 100% !important;
+}
+
+.customer-record-page .record-module--identity {
+  flex: 0 0 auto !important;
+}
+
+.customer-record-page .record-module--communication {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 17rem !important;
+}
+
+.customer-record-page .record-module--communication .communication-list {
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+}
+
+@media (max-width: 900px) {
+  .customer-record-page .customer-record-sidebar,
+  .customer-record-page .record-module--communication,
+  .customer-record-page .record-module--communication .communication-list {
+    display: initial !important;
+    min-height: initial !important;
+  }
+
+  .customer-record-page .record-module--communication .communication-list {
+    display: flex !important;
+  }
+}
+
+/* Device detail layout swap
+   The ownership binding now lives under Hardware Specs on the wide right side.
+   The Maintenance Log moved into the left rail as a compact scrollable module, so
+   devices with many repair orders no longer push the page into the shadow realm. */
+.device-record-page .device-record-grid {
+  grid-template-columns: minmax(320px, 0.95fr) minmax(0, 2fr) !important;
+  align-items: start;
+}
+
+.device-record-page .customer-record-sidebar {
+  align-self: start !important;
+  min-height: 0 !important;
+}
+
+.device-record-page .device-ownership-module {
+   padding-block: 1rem !important;
+}
+
+.device-record-page .device-owner-card--wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem 1.4rem;
+  min-height: 6rem;
+  padding: 1.15rem 1.25rem;
+}
+
+.device-record-page .device-owner-card--wide .record-field__label {
+  grid-column: 1 / -1;
+}
+
+.device-record-page .device-owner-card--wide strong {
+  font-size: clamp(1.15rem, 2vw, 1.6rem);
+}
+
+.device-record-page .device-maintenance-module--compact {
+  max-height: none !important;
+  min-height: 0 !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-header {
+  align-items: stretch;
+  flex-direction: column;
+  padding: 1.1rem;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-header h2 {
+  font-size: clamp(1.55rem, 3vw, 2.15rem);
+  line-height: 0.95;
+}
+
+.device-record-page .device-maintenance-module--compact .registry-primary-action--small {
+  width: 100%;
+  min-height: 2.8rem;
+  justify-content: center;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table-scroll {
+  max-height: 13.25rem !important;
+  padding: 1rem !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table {
+  min-width: 0 !important;
+  width: 100% !important;
+  table-layout: fixed;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table th,
+.device-record-page .device-maintenance-module--compact .linked-assets-table td {
+  padding: 0.75rem 0.7rem !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table thead th {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  font-size: 0.66rem;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(1),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(1) {
+  width: 48%;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(2),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(2) {
+  width: 38%;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(3),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(3) {
+  width: 14%;
+  text-align: right;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table td {
+  font-size: 0.82rem !important;
+  vertical-align: middle;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table td strong {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table td span:not(.status-badge):not(.record-state-badge) {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-record-page .device-maintenance-module--compact .status-badge {
+  max-width: 100%;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.68rem;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-action {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+
+@media (max-width: 1040px) {
+  .device-record-page .device-record-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .device-record-page .device-maintenance-module--compact .linked-assets-table-scroll {
+    max-height: none !important;
+    overflow-x: auto !important;
+  }
+
+  .device-record-page .device-maintenance-module--compact .linked-assets-table {
+    min-width: 520px !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .device-record-page .device-owner-card--wide {
+    display: flex;
+    align-items: flex-start;
+  }
+}
+
+/* Device detail maintenance log action alignment fix
+   Keep the previously approved compact maintenance-log size, but give the
+   action column more room and center it so the arrow does not get cut off. */
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(1),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(1) {
+  width: 46% !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(2),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(2) {
+  width: 32% !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(3),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(3) {
+  width: 22% !important;
+  text-align: center !important;
+  padding-right: 0.95rem !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(3) {
+  overflow: visible !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-action {
+  margin-inline: auto !important;
+}
+
+/* Device detail final OCD polish
+   Keep the approved Maintenance Log sizing, only nudge alignment and keep
+   Owner Binding content inside the right-hand record module. */
+.device-record-page .device-maintenance-module--compact .linked-assets-table th:nth-child(3),
+.device-record-page .device-maintenance-module--compact .linked-assets-table td:nth-child(3) {
+  width: 20% !important;
+  padding-right: 1.85rem !important;
+  text-align: center !important;
+}
+
+.device-record-page .device-maintenance-module--compact .linked-assets-action {
+  transform: translateX(-0.35rem);
+}
+
+.device-record-page .device-owner-card--wide {
+  grid-template-columns: minmax(0, 1fr) max-content !important;
+  overflow: hidden;
+}
+
+.device-record-page .device-owner-card--wide > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.device-record-page .device-owner-card--wide > span:last-child {
+  justify-self: end;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .device-record-page .device-owner-card--wide {
+    grid-template-columns: 1fr !important;
+  }
+
+  .device-record-page .device-owner-card--wide > span:last-child {
+    justify-self: start;
+    white-space: normal;
+  }
+}

@@ -74,16 +74,6 @@ function formatDateTime(value: string) {
   }).format(date);
 }
 
-function formatMoney(value: number | undefined) {
-  if (typeof value !== "number") {
-    return "—";
-  }
-
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR",
-  }).format(value);
-}
 
 function sortRepairOrdersByNewest(repairOrders: RepairOrder[]) {
   return [...repairOrders].sort((left, right) => {
@@ -202,7 +192,7 @@ export function DeviceDetailPage() {
         <div>
           <p className="record-access-line">
             <span aria-hidden="true" />
-            
+            Registry Access Level 3
           </p>
           <h1>
             Device Record <span>/ {formatDeviceRecordId(device.id)}</span>
@@ -254,26 +244,56 @@ export function DeviceDetailPage() {
             </div>
           </section>
 
-          <section className="record-module record-module--communication">
-            <h2>Ownership</h2>
+          <section className="record-module record-module--assets device-maintenance-module device-maintenance-module--compact">
+            <header className="linked-assets-header">
+              <h2>Maintenance Log</h2>
+              <Link
+                className="registry-primary-action registry-primary-action--small"
+                to={`/repair-orders/new?deviceId=${device.id}&customerId=${device.customerId}`}
+              >
+                <span aria-hidden="true">+</span>
+                New Order
+              </Link>
+            </header>
 
-            <Link
-              className="device-owner-card"
-              to={`/customers/${device.customerId}`}
-            >
-              <span className="record-field__label">
-                Customer ID: {formatCustomerRecordId(device.customerId)}
-              </span>
-              <strong>
-                {recordData.owner
-                  ? `${recordData.owner.name} ${recordData.owner.surname}`
-                  : "Unknown Customer"}
-              </strong>
-              <span>
-                <span aria-hidden="true">↪</span>
-                Active Binding
-              </span>
-            </Link>
+            {repairOrders.length > 0 ? (
+              <div className="linked-assets-table-scroll">
+                <table className="linked-assets-table linked-assets-table--compact-log">
+                  <thead>
+                    <tr>
+                      <th>Order</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {repairOrders.map((repairOrder) => (
+                      <tr key={repairOrder.id}>
+                        <td>
+                          <strong>ORD-{String(repairOrder.id).padStart(4, "0")}</strong>
+                          <span>{formatDateTime(repairOrder.receivedAt)}</span>
+                        </td>
+                        <td>
+                          <StatusBadge status={repairOrder.status} />
+                        </td>
+                        <td>
+                          <Link
+                            className="linked-assets-action"
+                            to={`/repair-orders/${repairOrder.id}`}
+                            aria-label={`Open repair order ${repairOrder.id}`}
+                          >
+                            ▻
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="linked-assets-empty">No repair orders found for this device.</p>
+            )}
           </section>
         </aside>
 
@@ -316,57 +336,31 @@ export function DeviceDetailPage() {
             )}
           </section>
 
-          <section className="record-module record-module--assets device-maintenance-module">
-            <header className="linked-assets-header">
-              <h2>Maintenance Log</h2>
-              <Link
-                className="registry-primary-action registry-primary-action--small"
-                to={`/repair-orders/new?deviceId=${device.id}&customerId=${device.customerId}`}
-              >
-                <span aria-hidden="true">+</span>
-                New Repair Order
-              </Link>
+          <section className="record-module device-ownership-module">
+            <header className="device-module-header">
+              <h2>Owner Binding</h2>
+              <span className="record-state-badge record-state-badge--active">
+                Active
+              </span>
             </header>
 
-            {repairOrders.length > 0 ? (
-              <div className="linked-assets-table-scroll">
-                <table className="linked-assets-table">
-                  <thead>
-                    <tr>
-                      <th>Order ID</th>
-                      <th>Received</th>
-                      <th>Status</th>
-                      <th>Estimated Cost</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {repairOrders.map((repairOrder) => (
-                      <tr key={repairOrder.id}>
-                        <td>ORD-{String(repairOrder.id).padStart(4, "0")}</td>
-                        <td>{formatDateTime(repairOrder.receivedAt)}</td>
-                        <td>
-                          <StatusBadge status={repairOrder.status} />
-                        </td>
-                        <td>{formatMoney(repairOrder.costEstimation)}</td>
-                        <td>
-                          <Link
-                            className="linked-assets-action"
-                            to={`/repair-orders/${repairOrder.id}`}
-                            aria-label={`Open repair order ${repairOrder.id}`}
-                          >
-                            ▻
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="linked-assets-empty">No repair orders found for this device.</p>
-            )}
+            <Link
+              className="device-owner-card device-owner-card--wide"
+              to={`/customers/${device.customerId}`}
+            >
+              <span className="record-field__label">
+                Customer ID: {formatCustomerRecordId(device.customerId)}
+              </span>
+              <strong>
+                {recordData.owner
+                  ? `${recordData.owner.name} ${recordData.owner.surname}`
+                  : "Unknown Customer"}
+              </strong>
+              <span>
+                <span aria-hidden="true">↪</span>
+                Open linked customer record
+              </span>
+            </Link>
           </section>
         </div>
       </div>
