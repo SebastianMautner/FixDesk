@@ -2,6 +2,8 @@ import { createBrowserRouter } from "react-router-dom";
 
 import { Layout } from "../shared/components/Layout";
 import { DashboardPage } from "../pages/DashboardPage";
+import { DatenschutzPage } from "../pages/DatenschutzPage";
+import { ImpressumPage } from "../pages/ImpressumPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 
 import { CustomerListPage } from "../features/customers/CustomerListPage";
@@ -16,6 +18,11 @@ import { RepairOrderListPage } from "../features/repair-orders/RepairOrderListPa
 import { RepairOrderDetailPage } from "../features/repair-orders/RepairOrderDetailPage";
 import { RepairOrderFormPage } from "../features/repair-orders/RepairOrderFormPage";
 
+/**
+ * Application route map for the FixDesk frontend.
+ * The wildcard child route keeps unknown URLs inside the shared app shell so
+ * the custom 404 screen still has the same navigation context as every module.
+ */
 export const router = createBrowserRouter([
   {
     path: "/",
@@ -76,6 +83,20 @@ export const router = createBrowserRouter([
       {
         path: "repair-orders/:id/edit",
         element: <RepairOrderFormPage />,
+      },
+
+      {
+        path: "impressum",
+        element: <ImpressumPage />,
+      },
+      {
+        path: "datenschutz",
+        element: <DatenschutzPage />,
+      },
+
+      {
+        path: "*",
+        element: <NotFoundPage />,
       },
     ],
   },
